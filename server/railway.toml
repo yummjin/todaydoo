@@ -1,5 +1,6 @@
 [build]
 buildCommand = "npm install && npm run build"
+watchPaths = ["server/**"]
 
 [deploy]
 startCommand = "npx prisma migrate deploy && node dist/main"
