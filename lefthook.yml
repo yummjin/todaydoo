@@ -1,0 +1,4 @@
+commit-msg:
+  commands:
+    check-message:
+      run: node scripts/check-commit-msg.mjs {1}

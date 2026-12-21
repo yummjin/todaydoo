@@ -1,0 +1,10 @@
+{
+  "name": "todaydoo",
+  "private": true,
+  "scripts": {
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "lefthook": "^1"
+  }
+}
