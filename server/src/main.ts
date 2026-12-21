@@ -9,7 +9,7 @@ async function bootstrap() {
     origin: ['http://localhost:5173', 'https://todaydoo.vercel.app'],
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
 
 bootstrap();
