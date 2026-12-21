@@ -67,7 +67,6 @@ export class TodoApp extends LitElement {
   @state() private todos: Todo[] = [];
   @state() private error: string | null = null;
 
-  // 진행 중인 fetch를 추적해 updateComplete가 fetch 완료 후까지 기다리게 합니다
   private _pendingLoad: Promise<void> = Promise.resolve();
 
   override get updateComplete(): Promise<boolean> {
@@ -88,7 +87,6 @@ export class TodoApp extends LitElement {
       this.error = null;
     } catch (e) {
       this.error = e instanceof Error ? e.message : '오류가 발생했습니다';
-      // 기존 todos는 유지합니다
     }
   }
 

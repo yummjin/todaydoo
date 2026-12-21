@@ -21,39 +21,31 @@ beforeEach(() => {
 const todo = { id: 1, title: '할일', date: '2026-12-21', priority: 'MEDIUM', done: false };
 
 describe('TodoItem', () => {
-  // C6
   it('WebView 환경에서 완료 체크하면 햅틱이 호출되어야 한다', async () => {
-    // given
     (platform.isInApp as ReturnType<typeof vi.fn>).mockReturnValue(true);
     const el = await fixture<TodoItem>(
       html`<todo-item .todo=${todo}></todo-item>`,
     );
     await el.updateComplete;
 
-    // when
     const checkbox = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     checkbox.click();
     await el.updateComplete;
 
-    // then
     expect(mockBridgeCall).toHaveBeenCalledWith('haptic', 'light');
   });
 
-  // C7
   it('브라우저 환경에서 완료 체크하면 햅틱이 호출되지 않아야 한다', async () => {
-    // given
     (platform.isInApp as ReturnType<typeof vi.fn>).mockReturnValue(false);
     const el = await fixture<TodoItem>(
       html`<todo-item .todo=${todo}></todo-item>`,
     );
     await el.updateComplete;
 
-    // when
     const checkbox = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     checkbox.click();
     await el.updateComplete;
 
-    // then
     expect(mockBridgeCall).not.toHaveBeenCalled();
   });
 });
