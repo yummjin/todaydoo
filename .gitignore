@@ -1,0 +1,22 @@
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# 빌드 산출물
+dist/
+build/
+
+# 환경 변수
+.env
+.env.*
+!.env.example
+
+# DB
+*.db
+*.db-journal
+
+# Claude Code 작업 디렉토리
+.claude/
+
+# OS
+.DS_Store
