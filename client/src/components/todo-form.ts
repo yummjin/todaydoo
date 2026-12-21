@@ -39,6 +39,9 @@ export class TodoForm extends LitElement {
       cursor: pointer;
       outline: none;
       padding: 0;
+      height: 24px;
+      line-height: 24px;
+      align-self: center;
     }
     select:hover {
       color: #191919;
@@ -52,8 +55,11 @@ export class TodoForm extends LitElement {
       font-weight: 600;
       cursor: pointer;
       padding: 0 4px;
+      height: 24px;
+      line-height: 24px;
       border-radius: 6px;
       transition: opacity 200ms;
+      align-self: center;
     }
     button[type="submit"]:disabled {
       cursor: not-allowed;
