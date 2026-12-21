@@ -1,9 +1,10 @@
-import { LitElement, html, css } from 'lit';
-import { property, state } from 'lit/decorators.js';
-import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
-import { fetchTodos, createTodo, updateTodo, deleteTodo } from '../api';
-import './todo-form';
-import './todo-item';
+import { LitElement, html, css } from "lit";
+import { property, state } from "lit/decorators.js";
+import type { Todo, CreateTodoDto, UpdateTodoDto } from "../types";
+import { fetchTodos, createTodo, updateTodo, deleteTodo } from "../api";
+import "./todo-form";
+import "./todo-item";
+import "./calendar-picker";
 
 export class TodoApp extends LitElement {
   static styles = css`
@@ -12,8 +13,16 @@ export class TodoApp extends LitElement {
       max-width: 834px;
       margin: 0 auto;
       padding: 0 20px;
-      font-family: "Color Emoji", system-ui, -apple-system, "Segoe UI", Roboto,
-        Helvetica, "Malgun Gothic", Arial, sans-serif;
+      font-family:
+        "Color Emoji",
+        system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        Helvetica,
+        "Malgun Gothic",
+        Arial,
+        sans-serif;
       color: #191919;
       background: #fff;
       min-height: 100dvh;
@@ -30,18 +39,6 @@ export class TodoApp extends LitElement {
       font-weight: 600;
       line-height: 1;
       flex: 1;
-    }
-    input[type="date"] {
-      border: none;
-      background: transparent;
-      font-family: inherit;
-      font-size: 14px;
-      color: rgba(25, 25, 25, 0.4);
-      cursor: pointer;
-      outline: none;
-    }
-    input[type="date"]:hover {
-      color: #191919;
     }
     .list {
       padding-top: 8px;
@@ -76,7 +73,7 @@ export class TodoApp extends LitElement {
   }
 
   updated(changed: Map<string, unknown>) {
-    if (changed.has('date')) {
+    if (changed.has("date")) {
       this._pendingLoad = this.loadTodos();
     }
   }
@@ -86,7 +83,7 @@ export class TodoApp extends LitElement {
       this.todos = await fetchTodos(this.date);
       this.error = null;
     } catch (e) {
-      this.error = e instanceof Error ? e.message : '오류가 발생했습니다';
+      this.error = e instanceof Error ? e.message : "오류가 발생했습니다";
     }
   }
 
@@ -96,27 +93,31 @@ export class TodoApp extends LitElement {
       this.todos = [...this.todos, created];
       this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : '추가 실패';
+      this.error = err instanceof Error ? err.message : "추가 실패";
     }
   }
 
-  private async handleTodoToggle(e: CustomEvent<{ id: number; dto: UpdateTodoDto }>) {
+  private async handleTodoToggle(
+    e: CustomEvent<{ id: number; dto: UpdateTodoDto }>,
+  ) {
     try {
       const updated = await updateTodo(e.detail.id, e.detail.dto);
       this.todos = this.todos.map((t) => (t.id === updated.id ? updated : t));
       this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : '수정 실패';
+      this.error = err instanceof Error ? err.message : "수정 실패";
     }
   }
 
-  private async handleTodoUpdate(e: CustomEvent<{ id: number; dto: UpdateTodoDto }>) {
+  private async handleTodoUpdate(
+    e: CustomEvent<{ id: number; dto: UpdateTodoDto }>,
+  ) {
     try {
       const updated = await updateTodo(e.detail.id, e.detail.dto);
       this.todos = this.todos.map((t) => (t.id === updated.id ? updated : t));
       this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : '수정 실패';
+      this.error = err instanceof Error ? err.message : "수정 실패";
     }
   }
 
@@ -126,7 +127,7 @@ export class TodoApp extends LitElement {
       this.todos = this.todos.filter((t) => t.id !== e.detail.id);
       this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : '삭제 실패';
+      this.error = err instanceof Error ? err.message : "삭제 실패";
     }
   }
 
@@ -141,28 +142,22 @@ export class TodoApp extends LitElement {
       return html`<p data-empty>할일이 없습니다</p>`;
     }
     return html`
-      ${this.todos.map(
-        (todo) => html`<todo-item .todo=${todo}></todo-item>`,
-      )}
+      ${this.todos.map((todo) => html`<todo-item .todo=${todo}></todo-item>`)}
     `;
   }
 
   render() {
     return html`
       <div class="header">
-        <h1>Todo</h1>
-        <input
-          type="date"
+        <h1>TodayDoo</h1>
+        <calendar-picker
           .value=${this.date}
-          @change=${(e: Event) => {
-            this.date = (e.target as HTMLInputElement).value;
+          @date-change=${(e: CustomEvent<string>) => {
+            this.date = e.detail;
           }}
-        />
+        ></calendar-picker>
       </div>
-      <todo-form
-        .date=${this.date}
-        @todo-add=${this.handleTodoAdd}
-      ></todo-form>
+      <todo-form .date=${this.date} @todo-add=${this.handleTodoAdd}></todo-form>
       <div
         class="list"
         @todo-toggle=${this.handleTodoToggle}
@@ -175,4 +170,4 @@ export class TodoApp extends LitElement {
   }
 }
 
-customElements.define('todo-app', TodoApp);
+customElements.define("todo-app", TodoApp);
