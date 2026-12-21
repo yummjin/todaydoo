@@ -2,8 +2,9 @@
   "name": "todo-server",
   "version": "1.0.0",
   "scripts": {
+    "build": "prisma generate && nest build",
+    "start": "node dist/main",
     "start:dev": "nest start --watch",
-    "build": "nest build",
     "test": "jest"
   },
   "dependencies": {
