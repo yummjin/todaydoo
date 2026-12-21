@@ -5,4 +5,3 @@ watchPaths = ["server/**"]
 [deploy]
 startCommand = "until npx prisma migrate deploy; do echo 'DB not ready, retrying in 3s...'; sleep 3; done && node dist/main"
 restartPolicyType = "on_failure"
-healthcheckPath = "/todos"
