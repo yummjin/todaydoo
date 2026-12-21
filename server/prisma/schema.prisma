@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")           // pooled — 앱 쿼리
+  directUrl = env("DATABASE_URL_UNPOOLED")  // direct — 마이그레이션 전용
 }
 
 model Todo {
