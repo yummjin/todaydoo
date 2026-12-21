@@ -1,0 +1,22 @@
+{
+  "name": "todo-client",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@woofer-kit/core": "latest",
+    "lit": "^3"
+  },
+  "devDependencies": {
+    "@open-wc/testing": "^4",
+    "@types/node": "^20",
+    "@web/test-runner": "^0.19",
+    "typescript": "^5",
+    "vite": "^5",
+    "vitest": "^2"
+  }
+}
