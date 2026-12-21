@@ -1,4 +1,3 @@
 {
-  "ignoreCommand": "git diff HEAD^ HEAD --quiet -- client/",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
