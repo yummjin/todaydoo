@@ -66,11 +66,11 @@ export class TodoForm extends LitElement {
 
   @property({ type: String }) date = '';
 
-  @state() private title = '';
+  @state() private inputTitle = '';
   @state() private priority: Priority = 'MEDIUM';
 
   private handleTitleInput(e: Event) {
-    this.title = (e.target as HTMLInputElement).value;
+    this.inputTitle = (e.target as HTMLInputElement).value;
   }
 
   private handlePriorityChange(e: Event) {
@@ -79,11 +79,11 @@ export class TodoForm extends LitElement {
 
   private handleSubmit(e: Event) {
     e.preventDefault();
-    if (!this.title.trim()) {
+    if (!this.inputTitle.trim()) {
       return;
     }
     const dto: CreateTodoDto = {
-      title: this.title,
+      title: this.inputTitle,
       date: this.date,
       priority: this.priority,
     };
@@ -94,7 +94,7 @@ export class TodoForm extends LitElement {
         composed: true,
       }),
     );
-    this.title = '';
+    this.inputTitle = '';
     this.priority = 'MEDIUM';
   }
 
@@ -105,7 +105,7 @@ export class TodoForm extends LitElement {
           name="title"
           type="text"
           placeholder="할일을 입력하세요"
-          .value=${this.title}
+          .value=${this.inputTitle}
           @input=${this.handleTitleInput}
         />
         <select .value=${this.priority} @change=${this.handlePriorityChange}>
@@ -113,7 +113,7 @@ export class TodoForm extends LitElement {
           <option value="MEDIUM">중간</option>
           <option value="LOW">낮음</option>
         </select>
-        <button type="submit" ?disabled=${!this.title.trim()}>추가</button>
+        <button type="submit" ?disabled=${!this.inputTitle.trim()}>추가</button>
       </form>
     `;
   }
