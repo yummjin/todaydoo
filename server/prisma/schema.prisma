@@ -1,0 +1,23 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Todo {
+  id        Int      @id @default(autoincrement())
+  title     String
+  date      String
+  priority  Priority @default(MEDIUM)
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
