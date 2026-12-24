@@ -4,7 +4,7 @@ import { property, state } from 'lit/decorators.js';
 const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
 function toYMD(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function parseYMD(value: string): Date {
