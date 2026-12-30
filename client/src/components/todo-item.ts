@@ -1,5 +1,5 @@
 import { LitElement, html, css } from 'lit';
-import { property } from 'lit/decorators.js';
+import { property, state, query } from 'lit/decorators.js';
 import type { Todo, UpdateTodoDto, Priority } from '../types';
 
 export class TodoItem extends LitElement {
@@ -14,41 +14,19 @@ export class TodoItem extends LitElement {
       min-height: 40px;
       padding: 0 12px;
       position: relative;
-      cursor: default;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
       border-top: 1px solid rgba(25, 25, 25, 0.06);
+    }
+    .item:active {
+      cursor: grabbing;
+    }
+    .item.editing {
+      cursor: default;
     }
     :host(.dragging) .item {
       opacity: 0.4;
-    }
-    /* 드래그 핸들 — 절대 위치로 레이아웃 흐름 밖에 배치 */
-    .drag-handle {
-      position: absolute;
-      left: 2px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 16px;
-      height: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: rgba(25, 25, 25, 0.25);
-      opacity: 0;
-      transition: opacity 200ms;
-      cursor: grab;
-      user-select: none;
-      -webkit-user-drag: element;
-    }
-    .item:hover .drag-handle {
-      opacity: 1;
-    }
-    .drag-handle:active {
-      cursor: grabbing;
-    }
-    .drag-handle svg {
-      width: 10px;
-      height: 10px;
-      display: block;
-      pointer-events: none;
     }
     /* 커스텀 체크박스 18×18 */
     .checkbox-wrap {
@@ -99,8 +77,10 @@ export class TodoItem extends LitElement {
     .checkbox-wrap input:checked ~ .checkbox-box .check-mark {
       display: block;
     }
-    /* 제목 */
+    /* 제목 — 기본은 읽기 전용 텍스트, 수정 모드에서만 input */
     .title {
+      display: block;
+      min-width: 0;
       flex: 1;
       border: none;
       background: transparent;
@@ -115,7 +95,11 @@ export class TodoItem extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .title:focus {
+    input.title {
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      text-overflow: clip;
       outline: 1px solid rgba(64, 122, 221, 0.4);
       border-radius: 4px;
     }
@@ -141,7 +125,7 @@ export class TodoItem extends LitElement {
     .item:hover select {
       opacity: 1;
     }
-    /* 삭제 버튼 */
+    /* 수정 버튼 */
     button {
       flex-shrink: 0;
       border: none;
@@ -155,16 +139,30 @@ export class TodoItem extends LitElement {
       opacity: 0;
       transition: opacity 200ms, background 200ms;
     }
-    .item:hover button {
+    .item:hover button,
+    .item.editing button {
       opacity: 1;
     }
     button:hover {
-      color: #DD88C1;
-      background: rgba(221, 136, 193, 0.08);
+      color: #407ADD;
+      background: rgba(64, 122, 221, 0.08);
+    }
+    .item.editing button {
+      color: #407ADD;
+      font-weight: 600;
+    }
+    /* 터치 기기는 hover가 없으므로 항상 노출 */
+    @media (hover: none) {
+      button, select {
+        opacity: 1;
+      }
     }
   `;
 
   @property({ type: Object }) todo!: Todo;
+
+  @state() private _editing = false;
+  @query('input.title') private _titleInput?: HTMLInputElement;
 
   private async handleToggle() {
     const { platform, BridgeClient } = await import('@woofer-kit/core');
@@ -181,15 +179,52 @@ export class TodoItem extends LitElement {
     );
   }
 
-  private handleTitleChange(e: Event) {
-    const input = e.target as HTMLInputElement;
+  private async _startEdit() {
+    this._editing = true;
+    await this.updateComplete;
+    const input = this._titleInput;
+    if (!input) return;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  /** 저장: 내용이 같으면 무시, 비우면 삭제, 그 외에는 제목을 수정해요 */
+  private _commitEdit() {
+    if (!this._editing) return;
+    const value = this._titleInput?.value.trim() ?? '';
+    this._editing = false;
+    if (value === this.todo.title) return;
+    if (value === '') {
+      this.handleDelete();
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent<{ id: number; dto: UpdateTodoDto }>('todo-update', {
-        detail: { id: this.todo.id, dto: { title: input.value } },
+        detail: { id: this.todo.id, dto: { title: value } },
         bubbles: true,
         composed: true,
       }),
     );
+  }
+
+  private _cancelEdit() {
+    this._editing = false;
+  }
+
+  private _onTitleKeydown(e: KeyboardEvent) {
+    if (e.isComposing) return; // 한글 조합 중 Enter 무시
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      this._commitEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this._cancelEdit();
+    }
+  }
+
+  private _onEditButton() {
+    if (this._editing) this._commitEdit();
+    else this._startEdit();
   }
 
   private handlePriorityChange(e: Event) {
@@ -215,14 +250,10 @@ export class TodoItem extends LitElement {
 
   render() {
     return html`
-      <div class="item ${this.todo.done ? 'done' : ''}">
-        <span class="drag-handle" draggable="true" aria-hidden="true">
-          <svg viewBox="0 0 10 10" fill="currentColor">
-            <circle cx="3" cy="2.5" r="1"/><circle cx="7" cy="2.5" r="1"/>
-            <circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/>
-            <circle cx="3" cy="7.5" r="1"/><circle cx="7" cy="7.5" r="1"/>
-          </svg>
-        </span>
+      <div
+        class="item ${this.todo.done ? 'done' : ''} ${this._editing ? 'editing' : ''}"
+        draggable=${this._editing ? 'false' : 'true'}
+      >
         <label class="checkbox-wrap priority-${this.todo.priority}">
           <input
             type="checkbox"
@@ -233,19 +264,26 @@ export class TodoItem extends LitElement {
             <span class="check-mark"></span>
           </span>
         </label>
-        <input
-          class="title"
-          name="title"
-          type="text"
-          .value=${this.todo.title}
-          @change=${this.handleTitleChange}
-        />
+        ${this._editing
+          ? html`<input
+              class="title"
+              name="title"
+              type="text"
+              .value=${this.todo.title}
+              @keydown=${this._onTitleKeydown}
+              @blur=${this._commitEdit}
+            />`
+          : html`<span class="title">${this.todo.title}</span>`}
         <select .value=${this.todo.priority} @change=${this.handlePriorityChange}>
           <option value="HIGH">높음</option>
           <option value="MEDIUM">중간</option>
           <option value="LOW">낮음</option>
         </select>
-        <button type="button" @click=${this.handleDelete}>삭제</button>
+        <button
+          type="button"
+          @mousedown=${(e: MouseEvent) => { if (this._editing) e.preventDefault(); }}
+          @click=${this._onEditButton}
+        >${this._editing ? '저장' : '수정'}</button>
       </div>
     `;
   }
