@@ -64,7 +64,7 @@ export class CalendarPicker extends LitElement {
       transition: color 200ms;
     }
     .trigger:hover {
-      color: #191919;
+      color: #222222;
     }
 
     /* popover */
@@ -76,7 +76,7 @@ export class CalendarPicker extends LitElement {
       background: #ffffff;
       border: 1px solid rgba(25, 25, 25, 0.1);
       border-radius: 12px;
-      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 5px 18px rgba(34, 34, 34, 0.2);
       padding: 12px;
       width: 280px;
       box-sizing: border-box;
@@ -93,7 +93,7 @@ export class CalendarPicker extends LitElement {
     .month-nav .label {
       font-size: 14px;
       font-weight: 600;
-      color: #191919;
+      color: #222222;
     }
     .nav-btn {
       border: none;
@@ -111,7 +111,7 @@ export class CalendarPicker extends LitElement {
     }
     .nav-btn:hover {
       background: rgba(25, 25, 25, 0.06);
-      color: #191919;
+      color: #222222;
     }
     .nav-btn svg {
       width: 16px;
@@ -139,7 +139,7 @@ export class CalendarPicker extends LitElement {
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #191919;
+      color: #222222;
       cursor: pointer;
       border-radius: 50%;
       border: none;

@@ -47,7 +47,7 @@ export class WeekStrip extends LitElement {
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #191919;
+      color: #222222;
       transition: background 200ms, color 200ms;
     }
     .day-col:hover .day-num:not(.selected) {

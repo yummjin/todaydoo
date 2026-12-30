@@ -43,7 +43,7 @@ export class MonthView extends LitElement {
     .month-nav .label {
       font-size: 16px;
       font-weight: 600;
-      color: #191919;
+      color: #222222;
     }
     .nav-btn {
       border: none;
@@ -61,7 +61,7 @@ export class MonthView extends LitElement {
     }
     .nav-btn:hover {
       background: rgba(25, 25, 25, 0.06);
-      color: #191919;
+      color: #222222;
     }
     .nav-btn svg { width: 18px; height: 18px; display: block; }
     .grid {
@@ -99,7 +99,7 @@ export class MonthView extends LitElement {
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      color: #191919;
+      color: #222222;
       transition: background 200ms;
     }
     .day:hover .day-num:not(.selected) {
