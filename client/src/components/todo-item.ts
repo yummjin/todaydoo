@@ -1,11 +1,33 @@
 import { LitElement, html, css } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import type { Todo, UpdateTodoDto, Priority } from '../types';
+import { PRIORITY_LABEL } from './priority-sheet';
 
 export class TodoItem extends LitElement {
   static styles = css`
     :host {
       display: block;
+    }
+    /* 스와이프 삭제 — 행 뒤에 삭제 레이어를 깔고 행을 좌측으로 밀어요 */
+    .swipe-wrap {
+      position: relative;
+      overflow: hidden;
+      border-top: 1px solid rgba(25, 25, 25, 0.06);
+    }
+    .delete-action {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 20px;
+      border: none;
+      background: #DD88C1;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      cursor: pointer;
     }
     .item {
       display: flex;
@@ -14,10 +36,15 @@ export class TodoItem extends LitElement {
       min-height: 40px;
       padding: 0 12px;
       position: relative;
+      background: #ffffff;
       cursor: grab;
       user-select: none;
       -webkit-user-select: none;
-      border-top: 1px solid rgba(25, 25, 25, 0.06);
+      touch-action: pan-y;
+      will-change: transform;
+    }
+    .item.settling {
+      transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     .item:active {
       cursor: grabbing;
@@ -109,22 +136,23 @@ export class TodoItem extends LitElement {
       text-decoration: line-through;
       color: rgba(25, 25, 25, 0.4);
     }
-    /* 우선순위 셀렉트 */
-    select {
-      border: none;
-      background: transparent;
-      font-family: inherit;
-      font-size: 13px;
-      color: rgba(25, 25, 25, 0.4);
-      cursor: pointer;
-      outline: none;
-      padding: 0 2px;
-      opacity: 0;
-      transition: opacity 200ms;
+    /* 우선순위 버튼 — 누르면 바텀시트 (호버/노출 규칙은 아래 button 공통) */
+    button.priority-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      margin-right: 2px;
     }
-    .item:hover select {
-      opacity: 1;
+    .pdot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
+    .pdot.HIGH   { background: #DD88C1; }
+    .pdot.MEDIUM { background: #89BC62; }
+    .pdot.LOW    { background: #407ADD; }
     /* 수정 버튼 */
     button {
       flex-shrink: 0;
@@ -153,7 +181,7 @@ export class TodoItem extends LitElement {
     }
     /* 터치 기기는 hover가 없으므로 항상 노출 */
     @media (hover: none) {
-      button, select {
+      button {
         opacity: 1;
       }
     }
@@ -162,7 +190,88 @@ export class TodoItem extends LitElement {
   @property({ type: Object }) todo!: Todo;
 
   @state() private _editing = false;
+  @state() private _sheetOpen = false;
   @query('input.title') private _titleInput?: HTMLInputElement;
+
+  /** 행의 가로 이동량(px, 0 이하). 음수일수록 왼쪽으로 밀린 상태 */
+  @state() private _offset = 0;
+  @state() private _settling = false;
+
+  private _touch: { x: number; y: number; base: number; axis: 'x' | 'y' | null } | null = null;
+  private static readonly OPEN_WIDTH = 80;   // 삭제 버튼이 드러나는 폭
+  private static readonly AXIS_SLOP = 8;     // 방향 판정 전 허용 이동량
+
+  private get _rowWidth() {
+    return this.getBoundingClientRect().width || 320;
+  }
+
+  private _onTouchStart(e: TouchEvent) {
+    if (this._editing) return;
+    const t = e.touches[0];
+    this._touch = { x: t.clientX, y: t.clientY, base: this._offset, axis: null };
+    this._settling = false;
+  }
+
+  private _onTouchMove(e: TouchEvent) {
+    const st = this._touch;
+    if (!st) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.x;
+    const dy = t.clientY - st.y;
+    if (st.axis === null) {
+      if (Math.abs(dx) < TodoItem.AXIS_SLOP && Math.abs(dy) < TodoItem.AXIS_SLOP) return;
+      // 닫힌 상태에서 오른쪽으로 미는 건 날짜 이동 제스처라 행은 관여하지 않아요
+      const horizontal = Math.abs(dx) > Math.abs(dy) && (dx < 0 || st.base < 0);
+      st.axis = horizontal ? 'x' : 'y';
+    }
+    if (st.axis !== 'x') return;
+    this._offset = Math.min(0, Math.max(-this._rowWidth, st.base + dx));
+  }
+
+  private _onTouchEnd(e: TouchEvent) {
+    const st = this._touch;
+    this._touch = null;
+    if (!st || st.axis !== 'x') return;
+    // 행이 처리한 가로 스와이프는 날짜 이동으로 전달되지 않게 막아요
+    e.stopPropagation();
+    this._settling = true;
+    const width = this._rowWidth;
+    if (this._offset < -width * 0.5) {
+      this._offset = -width;
+      this._swipeDelete();
+    } else if (this._offset < -TodoItem.OPEN_WIDTH / 2) {
+      this._offset = -TodoItem.OPEN_WIDTH;
+    } else {
+      this._offset = 0;
+    }
+  }
+
+  private _closeSwipe() {
+    this._touch = null;
+    this._settling = true;
+    this._offset = 0;
+  }
+
+  private async _swipeDelete() {
+    this._settling = true;
+    this._offset = -this._rowWidth;
+    const { platform, BridgeClient } = await import('@woofer-kit/core');
+    if (platform.isInApp()) {
+      new BridgeClient().call('haptic', 'light').catch(() => {});
+    }
+    this.handleDelete();
+    // 삭제가 실패해 행이 남아 있으면 제자리로 돌려놔요
+    setTimeout(() => { if (this.isConnected) this._closeSwipe(); }, 600);
+  }
+
+  private _onItemClickCapture(e: Event) {
+    // 삭제 버튼이 열린 상태에서 행을 누르면 닫기만 해요
+    if (this._offset < 0) {
+      e.stopPropagation();
+      e.preventDefault();
+      this._closeSwipe();
+    }
+  }
 
   private async handleToggle() {
     const { platform, BridgeClient } = await import('@woofer-kit/core');
@@ -227,11 +336,12 @@ export class TodoItem extends LitElement {
     else this._startEdit();
   }
 
-  private handlePriorityChange(e: Event) {
-    const select = e.target as HTMLSelectElement;
+  private _onPriorityPick(e: CustomEvent<Priority>) {
+    this._sheetOpen = false;
+    if (e.detail === this.todo.priority) return;
     this.dispatchEvent(
       new CustomEvent<{ id: number; dto: UpdateTodoDto }>('todo-update', {
-        detail: { id: this.todo.id, dto: { priority: select.value as Priority } },
+        detail: { id: this.todo.id, dto: { priority: e.detail } },
         bubbles: true,
         composed: true,
       }),
@@ -249,10 +359,32 @@ export class TodoItem extends LitElement {
   }
 
   render() {
+    const itemClass = [
+      'item',
+      this.todo.done ? 'done' : '',
+      this._editing ? 'editing' : '',
+      this._settling ? 'settling' : '',
+    ].filter(Boolean).join(' ');
     return html`
+      <div class="swipe-wrap">
+      ${this._offset < 0 ? html`
+        <button
+          type="button"
+          class="delete-action"
+          aria-label="할 일 삭제"
+          @click=${this._swipeDelete}
+        >삭제</button>
+      ` : ''}
       <div
-        class="item ${this.todo.done ? 'done' : ''} ${this._editing ? 'editing' : ''}"
-        draggable=${this._editing ? 'false' : 'true'}
+        class=${itemClass}
+        style=${this._offset ? `transform: translateX(${this._offset}px)` : ''}
+        draggable=${this._editing || this._offset < 0 ? 'false' : 'true'}
+        @touchstart=${this._onTouchStart}
+        @touchmove=${this._onTouchMove}
+        @touchend=${this._onTouchEnd}
+        @touchcancel=${this._closeSwipe}
+        @click=${{ handleEvent: (e: Event) => this._onItemClickCapture(e), capture: true }}
+        @transitionend=${() => { this._settling = false; }}
       >
         <label class="checkbox-wrap priority-${this.todo.priority}">
           <input
@@ -274,17 +406,28 @@ export class TodoItem extends LitElement {
               @blur=${this._commitEdit}
             />`
           : html`<span class="title">${this.todo.title}</span>`}
-        <select .value=${this.todo.priority} @change=${this.handlePriorityChange}>
-          <option value="HIGH">높음</option>
-          <option value="MEDIUM">중간</option>
-          <option value="LOW">낮음</option>
-        </select>
+        <button
+          type="button"
+          class="priority-btn"
+          aria-haspopup="dialog"
+          aria-label="우선순위 ${PRIORITY_LABEL[this.todo.priority]}, 변경"
+          @click=${() => { this._sheetOpen = true; }}
+        >
+          <span class="pdot ${this.todo.priority}"></span>${PRIORITY_LABEL[this.todo.priority]}
+        </button>
         <button
           type="button"
           @mousedown=${(e: MouseEvent) => { if (this._editing) e.preventDefault(); }}
           @click=${this._onEditButton}
         >${this._editing ? '저장' : '수정'}</button>
       </div>
+      </div>
+      <priority-sheet
+        .open=${this._sheetOpen}
+        .value=${this.todo.priority}
+        @priority-pick=${this._onPriorityPick}
+        @sheet-close=${() => { this._sheetOpen = false; }}
+      ></priority-sheet>
     `;
   }
 }

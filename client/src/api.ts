@@ -37,6 +37,7 @@ export async function updateTodo(id: number, dto: UpdateTodoDto): Promise<Todo> 
 export async function deleteTodo(id: number): Promise<void> {
   const res = await fetch(`${BASE_URL}/todos/${id}`, {
     method: 'DELETE',
+    keepalive: true, // 실행취소 대기 중 페이지를 닫아도 삭제 요청이 전송되도록
   });
   if (!res.ok) {
     throw new Error(`할일 삭제 실패: ${res.status}`);
