@@ -28,6 +28,10 @@ function buildGrid(year: number, month: number): DayCell[] {
 
 export class MonthView extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       display: block;
       padding: 0 16px 20px;

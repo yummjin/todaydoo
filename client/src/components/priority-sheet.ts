@@ -17,6 +17,10 @@ export const PRIORITY_LABEL: Record<Priority, string> = { HIGH: '높음', MEDIUM
  */
 export class PrioritySheet extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       display: contents;
     }

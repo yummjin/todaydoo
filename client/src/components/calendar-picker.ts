@@ -48,6 +48,10 @@ function buildGrid(year: number, month: number): DayCell[] {
 
 export class CalendarPicker extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       position: relative;
       display: inline-block;

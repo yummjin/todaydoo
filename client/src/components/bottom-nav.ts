@@ -5,6 +5,10 @@ export type NavView = 'today' | 'month';
 
 export class BottomNav extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       display: block;
       border-top: 1px solid rgba(25, 25, 25, 0.05);

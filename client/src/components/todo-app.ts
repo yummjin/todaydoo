@@ -18,6 +18,10 @@ function toYMD(d: Date): string {
 
 export class TodoApp extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       display: flex;
       flex-direction: column;

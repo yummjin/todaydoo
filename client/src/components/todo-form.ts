@@ -6,6 +6,10 @@ import { PRIORITY_LABEL } from './priority-sheet';
 
 export class TodoForm extends LitElement {
   static styles = css`
+    button:focus,
+    button:focus-visible {
+      outline: none;
+    }
     :host {
       display: block;
     }
