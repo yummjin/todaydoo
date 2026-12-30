@@ -125,8 +125,17 @@ export class MonthView extends LitElement {
   }
 
   updated(changed: Map<string, unknown>) {
-    if (changed.has('value') && this._year === 0) {
+    if (!changed.has('value') || !this.value) return;
+    if (this._year === 0) {
       this._syncViewToValue();
+      return;
+    }
+    // 선택 날짜가 다른 달로 바뀌면(예: '오늘로') 캘린더도 그 달로 이동해요
+    const [y, m] = this.value.split('-').map(Number);
+    if (y !== this._year || m - 1 !== this._month) {
+      this._year = y;
+      this._month = m - 1;
+      this._emitMonthChange();
     }
   }
 

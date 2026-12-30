@@ -1,5 +1,8 @@
 import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
+import calendarIconUrl from '../assets/calendar-bulk.svg';
 import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
 import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
 import './todo-form';
@@ -48,24 +51,134 @@ export class TodoApp extends LitElement {
       border: none;
       background: transparent;
       cursor: pointer;
-      padding: 6px 10px;
-      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 10px;
       font-family: inherit;
       font-size: 13px;
       font-weight: 600;
-      color: #407ADD;
-      transition: background 200ms;
+      color: #222222;
+      transition: background 200ms, color 200ms;
       display: flex;
       align-items: center;
       gap: 4px;
     }
     .view-toggle:hover {
+      background: rgba(25, 25, 25, 0.06);
+    }
+    .view-toggle.active {
+      color: #407ADD;
       background: rgba(64, 122, 221, 0.08);
     }
-    .view-toggle svg {
-      width: 15px;
-      height: 15px;
+    /* Figma coolicons:calendar-bulk — 24×24 프레임 안 18×20 벡터.
+       에셋의 알파(bulk 0.4 포함)를 마스크로 써서 팔레트 색으로 칠해요 */
+    .cal-icon {
       display: block;
+      width: 24px;
+      height: 24px;
+      background-color: currentColor;
+      -webkit-mask: var(--icon) center / 18px 20px no-repeat;
+      mask: var(--icon) center / 18px 20px no-repeat;
+    }
+
+    /* ── desktop (≥960px) ── */
+    .app-header.desktop {
+      height: 60px;
+      padding: 0 24px;
+      border-bottom: 1px solid rgba(25, 25, 25, 0.06);
+    }
+    .desktop-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+    .sidebar {
+      flex-shrink: 0;
+      width: 340px;
+      padding: 12px 8px 24px;
+      box-sizing: border-box;
+      overflow-y: auto;
+      border-right: 1px solid rgba(25, 25, 25, 0.06);
+    }
+    .sidebar month-view {
+      border-bottom: none;
+    }
+    .desktop-body .scroll-area {
+      padding: 28px 32px 48px;
+    }
+    .desktop-main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .date-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin: 0 4px 16px;
+    }
+    .date-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #222222;
+    }
+    .date-head .weekday {
+      font-size: 15px;
+      color: rgba(25, 25, 25, 0.4);
+    }
+    .date-head .today-badge {
+      margin-left: auto; /* '오늘로' 버튼과 같은 우측 끝 위치 */
+      align-self: center;
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+      height: 28px;
+      padding: 0 10px; /* 할 일 입력줄 우선순위 칩과 동일 */
+      border: 1px solid transparent;
+      justify-content: center;
+      line-height: 1;
+      border-radius: 9999px;
+      background: rgba(64, 122, 221, 0.08);
+      font-size: 12px;
+      font-weight: 600;
+      color: #407ADD;
+    }
+    .date-head .go-today {
+      margin-left: auto;
+      align-self: center;
+      border: 1px solid rgba(25, 25, 25, 0.1);
+      background: #ffffff;
+      border-radius: 9999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: #407ADD;
+      cursor: pointer;
+      transition: background 200ms;
+    }
+    .date-head .go-today:hover {
+      background: rgba(64, 122, 221, 0.08);
+    }
+    .columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .columns .card + .card {
+      margin-top: 0;
+    }
+    @media (min-width: 1200px) {
+      .desktop-main {
+        max-width: 1120px;
+      }
+      .columns {
+        grid-template-columns: 1fr 1fr;
+      }
     }
 
     /* ── calendar area (week-strip or month-view) ── */
@@ -267,18 +380,28 @@ export class TodoApp extends LitElement {
     }
     .retry-btn:hover { opacity: 0.85; }
 
-    /* 작업 실패 — 하단 토스트 */
-    .toast {
+    /* 하단 알림 영역 — 오류 토스트와 삭제 스낵바를 위로 쌓아요 */
+    .toast-stack {
       position: fixed;
       left: 50%;
       bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
       z-index: 100;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       width: max-content;
       max-width: calc(100vw - 32px);
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 100%;
+      min-width: 280px;
       box-sizing: border-box;
       padding: 10px 8px 10px 14px;
       background: #222222;
@@ -309,9 +432,15 @@ export class TodoApp extends LitElement {
       cursor: pointer;
     }
     .toast button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+    .toast button.undo {
+      color: #ffffff;
+    }
+    .toast button.undo:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
     @keyframes toast-in {
-      from { transform: translate(-50%, 12px); opacity: 0; }
-      to   { transform: translate(-50%, 0);    opacity: 1; }
+      from { transform: translateY(12px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
     }
 
     /* ── loader ── */
@@ -334,19 +463,35 @@ export class TodoApp extends LitElement {
   @property({ type: String }) date = toYMD(new Date());
 
   @state() private _view: NavView = 'today';
+  @state() private _isDesktop = false;
   @state() private todos: Todo[] = [];
   @state() private somedayTodos: Todo[] = [];
   @state() private monthTodos: Todo[] = [];
   @state() private _loading = false;
-  @state() private _somedayOpen = true;
+  @state() private _somedayOpen = false;
   @state() private _slideDir: 'slide-next' | 'slide-prev' | null = null;
   @state() private _loadError: string | null = null;
   @state() private _toast: string | null = null;
+  /** 실행취소 대기 중인 삭제. 타이머가 끝나야 서버에서 실제로 지워요 */
+  @state() private _pendingDelete: {
+    todo: Todo;
+    section: 'today' | 'someday';
+    index: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private static readonly UNDO_MS = 4000;
   @state() private _dragId: number | null = null;
   @state() private _dragOverId: number | null = null;
   @state() private _insertBefore = true;
 
   private _touchStartX = 0;
+  private _shownMonth = '';
+  private _desktopMq = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(min-width: 960px)')
+    : null;
+  private _onMqChange = (e: MediaQueryListEvent | MediaQueryList) => {
+    this._isDesktop = e.matches;
+  };
   private _pendingLoad: Promise<void> = Promise.resolve();
   private _toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -358,14 +503,24 @@ export class TodoApp extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    if (this._desktopMq) {
+      this._onMqChange(this._desktopMq);
+      this._desktopMq.addEventListener('change', this._onMqChange);
+    }
     this._loadSomeday();
+    window.addEventListener('pagehide', this._onPageHide);
+  }
+
+  /** 월간 캘린더가 화면에 보이는지 (모바일 월간 모드 또는 PC 사이드바) */
+  private get _calendarVisible() {
+    return this._isDesktop || this._view === 'month';
   }
 
   updated(changed: Map<string, unknown>) {
     if (changed.has('date')) {
       this._pendingLoad = this._loadToday();
     }
-    if (changed.has('_view') && this._view === 'month') {
+    if ((changed.has('_view') || changed.has('_isDesktop')) && this._calendarVisible) {
       this._loadMonth();
     }
   }
@@ -374,7 +529,7 @@ export class TodoApp extends LitElement {
     this._loading = true;
     this.todos = [];
     try {
-      this.todos = await fetchTodos(this.date);
+      this.todos = this._withoutPending(await fetchTodos(this.date));
       this._loadError = null;
     } catch (e) {
       this._loadError = this._errorMessage(e, '할 일을 불러오지 못했어요');
@@ -385,13 +540,14 @@ export class TodoApp extends LitElement {
 
   private async _loadSomeday() {
     try {
-      this.somedayTodos = await fetchSomedayTodos();
+      this.somedayTodos = this._withoutPending(await fetchSomedayTodos());
     } catch (e) {
       this._showError(e, '언젠가 목록을 불러오지 못했어요');
     }
   }
 
   private async _loadMonth(ym = this.date.slice(0, 7)) {
+    this._shownMonth = ym;
     try {
       this.monthTodos = await fetchTodosByMonth(ym);
     } catch (e) {
@@ -409,7 +565,7 @@ export class TodoApp extends LitElement {
   /** fetch 네트워크 실패(TypeError: Failed to fetch 등) 원문은 숨기고 안내 문구로 바꿔요 */
   private _errorMessage(err: unknown, fallback: string): string {
     if (err instanceof TypeError || !(err instanceof Error)) {
-      return `${fallback} · 네트워크 연결을 확인해 주세요`;
+      return `${fallback}. 네트워크 연결을 확인해 주세요`;
     }
     return err.message;
   }
@@ -422,6 +578,14 @@ export class TodoApp extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     clearTimeout(this._toastTimer);
+    this._desktopMq?.removeEventListener('change', this._onMqChange);
+    window.removeEventListener('pagehide', this._onPageHide);
+    this._commitPendingDelete();
+  }
+
+  /** 할 일 개수가 바뀌면 캘린더의 회색 표시도 갱신해요 */
+  private _refreshMonth() {
+    if (this._calendarVisible) this._loadMonth(this._shownMonth || undefined);
   }
 
   // ── drag & drop ──────────────────────────────────────────────────────────────
@@ -505,6 +669,7 @@ export class TodoApp extends LitElement {
           this.somedayTodos = this.somedayTodos.filter(t => t.id !== dragId);
           this.todos = [...this.todos, updated];
         }
+        this._refreshMonth();
       } catch (err) {
         this._showError(err, '이동 실패');
         return;
@@ -553,6 +718,7 @@ export class TodoApp extends LitElement {
       } else {
         this.todos = [...this.todos, created];
       }
+      this._refreshMonth();
     } catch (err) {
       this._showError(err, '추가 실패');
     }
@@ -578,16 +744,71 @@ export class TodoApp extends LitElement {
     } catch (err) { this._showError(err, '수정 실패'); }
   }
 
-  private async handleTodoDelete(e: CustomEvent<{ id: number }>) {
-    try {
-      await deleteTodo(e.detail.id);
-      if (this.todos.some(t => t.id === e.detail.id)) {
-        this.todos = this.todos.filter(t => t.id !== e.detail.id);
-      } else {
-        this.somedayTodos = this.somedayTodos.filter(t => t.id !== e.detail.id);
-      }
-    } catch (err) { this._showError(err, '삭제 실패'); }
+  private _withoutPending(list: Todo[]): Todo[] {
+    const id = this._pendingDelete?.todo.id;
+    return id === undefined ? list : list.filter(t => t.id !== id);
   }
+
+  /** 목록에서 먼저 빼고 스낵바를 띄운 뒤, 실행취소가 없으면 서버에서 삭제해요 */
+  private handleTodoDelete(e: CustomEvent<{ id: number }>) {
+    const id = e.detail.id;
+    const section = this._sectionOf(id);
+    if (!section) return;
+    // 이전 대기 중인 삭제는 바로 확정해요
+    this._commitPendingDelete();
+
+    const list = section === 'today' ? this.todos : this.somedayTodos;
+    const index = list.findIndex(t => t.id === id);
+    const todo = list[index];
+    const next = list.filter(t => t.id !== id);
+    if (section === 'today') this.todos = next;
+    else this.somedayTodos = next;
+
+    const timer = setTimeout(() => this._commitPendingDelete(), TodoApp.UNDO_MS);
+    this._pendingDelete = { todo, section, index, timer };
+  }
+
+  private async _commitPendingDelete() {
+    const pending = this._pendingDelete;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this._pendingDelete = null;
+    try {
+      await deleteTodo(pending.todo.id);
+      this._refreshMonth();
+    } catch (err) {
+      this._restore(pending);
+      this._showError(err, '삭제 실패');
+    }
+  }
+
+  private _undoDelete() {
+    const pending = this._pendingDelete;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this._pendingDelete = null;
+    this._restore(pending);
+  }
+
+  /** 지운 할 일을 원래 자리에 되돌려요 (다른 날짜를 보고 있으면 목록에 넣지 않아요) */
+  private _restore(p: { todo: Todo; section: 'today' | 'someday'; index: number }) {
+    if (p.section === 'today') {
+      if (p.todo.date !== this.date || this.todos.some(t => t.id === p.todo.id)) return;
+      const arr = [...this.todos];
+      arr.splice(Math.min(p.index, arr.length), 0, p.todo);
+      this.todos = arr;
+    } else {
+      if (this.somedayTodos.some(t => t.id === p.todo.id)) return;
+      const arr = [...this.somedayTodos];
+      arr.splice(Math.min(p.index, arr.length), 0, p.todo);
+      this.somedayTodos = arr;
+    }
+  }
+
+  private _onPageHide = () => {
+    // 탭을 닫거나 백그라운드로 갈 때 대기 중인 삭제를 확정해요
+    this._commitPendingDelete();
+  };
 
   // ── render helpers ───────────────────────────────────────────────────────────
   private _indicator(id: number, before: boolean) {
@@ -606,7 +827,7 @@ export class TodoApp extends LitElement {
             ? this._renderLoadError()
           : this.todos.length === 0
             ? html`<p data-empty>오늘 할 일을 추가해 보세요 ✍️</p>`
-            : this.todos.map(t => html`
+            : repeat(this.todos, t => t.id, t => html`
                 ${this._indicator(t.id, true)}
                 <todo-item .todo=${t}></todo-item>
                 ${this._indicator(t.id, false)}
@@ -632,16 +853,26 @@ export class TodoApp extends LitElement {
   }
 
   private _renderToast() {
-    if (!this._toast) return '';
+    if (!this._toast && !this._pendingDelete) return '';
     return html`
-      <div class="toast" data-error role="alert" aria-live="assertive">
-        <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span class="toast-msg">${this._toast}</span>
-        <button type="button" aria-label="닫기" @click=${this._dismissToast}>닫기</button>
+      <div class="toast-stack">
+        ${this._pendingDelete ? html`
+          <div class="toast" role="status" aria-live="polite">
+            <span class="toast-msg">할 일을 삭제했어요</span>
+            <button type="button" class="undo" @click=${this._undoDelete}>실행취소</button>
+          </div>
+        ` : ''}
+        ${this._toast ? html`
+          <div class="toast" data-error role="alert" aria-live="assertive">
+            <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span class="toast-msg">${this._toast}</span>
+            <button type="button" aria-label="닫기" @click=${this._dismissToast}>닫기</button>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -660,7 +891,7 @@ export class TodoApp extends LitElement {
           <todo-form .date=${'someday'} placeholder="언젠가 할 일을 입력하세요" @todo-add=${this.handleTodoAdd}></todo-form>
           ${this.somedayTodos.length === 0
             ? html`<p data-empty>언젠가 하고 싶은 일을 적어 두세요 💭</p>`
-            : this.somedayTodos.map(t => html`
+            : repeat(this.somedayTodos, t => t.id, t => html`
                 ${this._indicator(t.id, true)}
                 <todo-item .todo=${t}></todo-item>
                 ${this._indicator(t.id, false)}
@@ -679,52 +910,31 @@ export class TodoApp extends LitElement {
     return map;
   }
 
-  render() {
-    const scrollClass = ['scroll-area', this._slideDir].filter(Boolean).join(' ');
+  private _onStripDateChange(e: CustomEvent<string>) {
+    const prev = this.date;
+    const next = e.detail;
+    const [py, pm, pd] = prev.split('-').map(Number);
+    const [ny, nm, nd] = next.split('-').map(Number);
+    const diff = new Date(ny, nm - 1, nd).getTime() - new Date(py, pm - 1, pd).getTime();
+    this._slideDir = diff > 0 ? 'slide-next' : diff < 0 ? 'slide-prev' : null;
+    this.date = next;
+  }
 
+  private _renderMonthView() {
     return html`
-      <div class="app-header">
-        <h1>TodayDoo</h1>
-        <button class="view-toggle" @click=${() => { this._view = this._view === 'today' ? 'month' : 'today'; }}>
-          ${this._view === 'today' ? html`
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="12" height="11" rx="2"/>
-              <line x1="2" y1="7" x2="14" y2="7"/>
-              <line x1="5" y1="1" x2="5" y2="4"/>
-              <line x1="11" y1="1" x2="11" y2="4"/>
-            </svg>
-            월간
-          ` : html`
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="10 4 6 8 10 12"/>
-            </svg>
-            오늘
-          `}
-        </button>
-      </div>
+      <month-view
+        .value=${this.date}
+        .todosByDate=${this._todosByDate}
+        @date-change=${this._onStripDateChange}
+        @month-change=${(e: CustomEvent<string>) => { this._loadMonth(e.detail); }}
+      ></month-view>
+    `;
+  }
 
-      ${this._view === 'today' ? html`
-        <week-strip
-          .value=${this.date}
-          @date-change=${(e: CustomEvent<string>) => {
-            const prev = this.date;
-            const next = e.detail;
-            const [py, pm, pd] = prev.split('-').map(Number);
-            const [ny, nm, nd] = next.split('-').map(Number);
-            const diff = new Date(ny, nm - 1, nd).getTime() - new Date(py, pm - 1, pd).getTime();
-            this._slideDir = diff > 0 ? 'slide-next' : diff < 0 ? 'slide-prev' : null;
-            this.date = next;
-          }}
-        ></week-strip>
-      ` : html`
-        <month-view
-          .value=${this.date}
-          .todosByDate=${this._todosByDate}
-          @date-change=${(e: CustomEvent<string>) => { this.date = e.detail; }}
-          @month-change=${(e: CustomEvent<string>) => { this._loadMonth(e.detail); }}
-        ></month-view>
-      `}
-
+  /** 목록 스크롤 영역 — DnD, 스와이프, 할 일 이벤트를 모두 여기서 받아요 */
+  private _renderScrollArea(content: unknown) {
+    const scrollClass = ['scroll-area', this._slideDir].filter(Boolean).join(' ');
+    return html`
       <div
         class=${scrollClass}
         @animationend=${() => { this._slideDir = null; }}
@@ -739,12 +949,76 @@ export class TodoApp extends LitElement {
         @todo-update=${this.handleTodoUpdate}
         @todo-delete=${this.handleTodoDelete}
       >
-        ${this._renderTodaySection()}
-        ${this._renderSomedaySection()}
+        ${content}
+      </div>
+    `;
+  }
+
+  private _renderDateHead() {
+    const [y, m, d] = this.date.split('-').map(Number);
+    const weekday = ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()];
+    const today = toYMD(new Date());
+    return html`
+      <div class="date-head">
+        <h2>${m}월 ${d}일</h2>
+        <span class="weekday">${weekday}요일</span>
+        ${this.date === today ? html`<span class="today-badge">오늘</span>` : ''}
+        ${this.date !== today ? html`
+          <button class="go-today" type="button" @click=${() => {
+            this._onStripDateChange(new CustomEvent('date-change', { detail: today }));
+          }}>오늘로</button>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  private _renderDesktop() {
+    return html`
+      <div class="app-header desktop">
+        <h1>TodayDoo</h1>
+      </div>
+      <div class="desktop-body">
+        <aside class="sidebar">${this._renderMonthView()}</aside>
+        ${this._renderScrollArea(html`
+          <div class="desktop-main">
+            ${this._renderDateHead()}
+            <div class="columns">
+              ${this._renderTodaySection()}
+              ${this._renderSomedaySection()}
+            </div>
+          </div>
+        `)}
+      </div>
+      ${this._renderToast()}
+    `;
+  }
+
+  render() {
+    if (this._isDesktop) return this._renderDesktop();
+
+    return html`
+      <div class="app-header">
+        <h1>TodayDoo</h1>
+        <button
+          class="view-toggle ${this._view === 'month' ? 'active' : ''}"
+          aria-label=${this._view === 'month' ? '주간 보기로 전환' : '월간 보기로 전환'}
+          aria-pressed=${this._view === 'month' ? 'true' : 'false'}
+          @click=${() => { this._view = this._view === 'today' ? 'month' : 'today'; }}
+        >
+          <span class="cal-icon" style=${styleMap({ '--icon': `url("${calendarIconUrl}")` })} aria-hidden="true"></span>
+        </button>
       </div>
 
-      ${this._renderToast()}
+      ${this._view === 'today'
+        ? html`<week-strip .value=${this.date} @date-change=${this._onStripDateChange}></week-strip>`
+        : this._renderMonthView()}
 
+      ${this._renderScrollArea(html`
+        ${this._renderTodaySection()}
+        ${this._renderSomedaySection()}
+      `)}
+
+      ${this._renderToast()}
     `;
   }
 }
