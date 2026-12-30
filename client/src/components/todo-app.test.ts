@@ -2,6 +2,7 @@ import { fixture, html } from '@open-wc/testing';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { TodoApp } from './todo-app';
 import './todo-app';
+import { clearApiCache } from '../api';
 
 describe('TodoApp', () => {
   const mockTodos = [
@@ -12,6 +13,7 @@ describe('TodoApp', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    clearApiCache();
     fetchMock = vi.fn();
     global.fetch = fetchMock;
   });
@@ -46,13 +48,13 @@ describe('TodoApp', () => {
     expect(empty).not.toBeNull();
   });
 
-  it('API 오류 시 오류 메시지가 표시되고 기존 목록이 유지되어야 한다', async () => {
-    fetchMock
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(mockTodos),
-      })
-      .mockResolvedValueOnce({ ok: false, status: 500 });
+  it('캐시된 날짜를 다시 불러오다 실패하면 목록은 유지되고 오류 토스트가 표시되어야 한다', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('date=2026-12-22')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(mockTodos) });
+    });
 
     const el = await fixture<TodoApp>(html`<todo-app date="2026-12-21"></todo-app>`);
     await el.updateComplete;
@@ -60,10 +62,25 @@ describe('TodoApp', () => {
     el.date = '2026-12-22';
     await el.updateComplete;
 
-    const error = el.shadowRoot!.querySelector('[data-error]');
-    expect(error).not.toBeNull();
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    el.date = '2026-12-21';
+    await el.updateComplete;
+
+    const toast = el.shadowRoot!.querySelector('.toast[data-error]');
+    expect(toast).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('.error-state')).toBeNull();
 
     const items = el.shadowRoot!.querySelectorAll('todo-item');
     expect(items).toHaveLength(2);
+  });
+
+  it('처음 여는 날짜를 불러오다 실패하면 오류 배너가 표시되어야 한다', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+
+    const el = await fixture<TodoApp>(html`<todo-app date="2026-12-21"></todo-app>`);
+    await el.updateComplete;
+
+    expect(el.shadowRoot!.querySelector('.error-state')).not.toBeNull();
+    expect(el.shadowRoot!.querySelectorAll('todo-item')).toHaveLength(0);
   });
 });

@@ -4,7 +4,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import calendarIconUrl from '../assets/calendar-bulk.svg';
 import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
-import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
+import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, cachedTodos, cachedTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
 import './todo-form';
 import './todo-item';
 import './week-strip';
@@ -525,33 +525,47 @@ export class TodoApp extends LitElement {
     }
   }
 
+  /** 캐시가 있으면 바로 보여주고, 뒤에서 새로 받아온 값으로 바꿔요 */
   private async _loadToday() {
-    this._loading = true;
-    this.todos = [];
+    const date = this.date;
+    const cached = cachedTodos(date);
+    this._loading = !cached;
+    this.todos = cached ? this._withoutPending(cached) : [];
+    if (cached) this._loadError = null;
     try {
-      this.todos = this._withoutPending(await fetchTodos(this.date));
+      const fresh = await fetchTodos(date);
+      if (this.date !== date) return; // 그 사이 다른 날짜로 넘어갔으면 버려요
+      this.todos = this._withoutPending(fresh);
       this._loadError = null;
     } catch (e) {
-      this._loadError = this._errorMessage(e, '할 일을 불러오지 못했어요');
+      if (this.date !== date) return;
+      // 캐시를 보여주는 중이면 목록은 그대로 두고 토스트로만 알려요
+      if (cached) this._showError(e, '할 일을 새로 불러오지 못했어요');
+      else this._loadError = this._errorMessage(e, '할 일을 불러오지 못했어요');
     } finally {
-      this._loading = false;
+      if (this.date === date) this._loading = false;
     }
   }
 
   private async _loadSomeday() {
+    const cached = cachedTodos('someday');
+    if (cached) this.somedayTodos = this._withoutPending(cached);
     try {
       this.somedayTodos = this._withoutPending(await fetchSomedayTodos());
     } catch (e) {
-      this._showError(e, '언젠가 목록을 불러오지 못했어요');
+      if (!cached) this._showError(e, '언젠가 목록을 불러오지 못했어요');
     }
   }
 
   private async _loadMonth(ym = this.date.slice(0, 7)) {
     this._shownMonth = ym;
+    const cached = cachedTodosByMonth(ym);
+    if (cached) this.monthTodos = cached;
     try {
-      this.monthTodos = await fetchTodosByMonth(ym);
+      const fresh = await fetchTodosByMonth(ym);
+      if (this._shownMonth === ym) this.monthTodos = fresh;
     } catch (e) {
-      this._showError(e, '월간 일정을 불러오지 못했어요');
+      if (!cached) this._showError(e, '월간 일정을 불러오지 못했어요');
     }
   }
 
