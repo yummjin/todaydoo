@@ -30,17 +30,19 @@ export class MonthView extends LitElement {
   static styles = css`
     :host {
       display: block;
-      padding: 0 16px 8px;
+      padding: 0 16px 20px;
       border-bottom: 1px solid rgba(25, 25, 25, 0.06);
     }
     .month-nav {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 2px;
       height: 48px;
       flex-shrink: 0;
     }
     .month-nav .label {
+      flex: 1;
+      padding-left: 4px; /* 로고(좌측 20px)와 시작선 맞춤 */
       font-size: 16px;
       font-weight: 600;
       color: #222222;
@@ -78,12 +80,10 @@ export class MonthView extends LitElement {
       color: rgba(25, 25, 25, 0.4);
     }
     .day {
-      height: 44px;
+      height: 40px;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
       cursor: pointer;
       border: none;
       background: transparent;
@@ -92,8 +92,8 @@ export class MonthView extends LitElement {
       -webkit-tap-highlight-color: transparent;
     }
     .day-num {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
       display: flex;
       align-items: center;
@@ -106,16 +106,11 @@ export class MonthView extends LitElement {
       background: rgba(25, 25, 25, 0.06);
     }
     .day-num.other-month { color: rgba(25, 25, 25, 0.25); }
+    /* 할 일이 있는 날 — 회색 원으로 채움 */
+    .day-num.has-todos { background: rgba(25, 25, 25, 0.08); }
+    .day:hover .day-num.has-todos:not(.selected) { background: rgba(25, 25, 25, 0.12); }
     .day-num.today:not(.selected) { color: #407ADD; font-weight: 600; }
     .day-num.selected { background: #407ADD; color: #fff; font-weight: 600; }
-    .dot {
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: rgba(25, 25, 25, 0.3);
-    }
-    .dot.has-today { background: #407ADD; }
-    .dot.selected-day { background: rgba(255, 255, 255, 0.7); }
   `;
 
   @property({ type: String }) value = '';
@@ -170,13 +165,13 @@ export class MonthView extends LitElement {
     const cells = buildGrid(this._year, this._month);
     return html`
       <div class="month-nav">
-        <button class="nav-btn" @click=${this._prevMonth}>
+        <span class="label">${this._year}년 ${this._month + 1}월</span>
+        <button class="nav-btn" aria-label="이전 달" @click=${this._prevMonth}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="10 4 6 8 10 12"/>
           </svg>
         </button>
-        <span class="label">${this._year}년 ${this._month + 1}월</span>
-        <button class="nav-btn" @click=${this._nextMonth}>
+        <button class="nav-btn" aria-label="다음 달" @click=${this._nextMonth}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 4 10 8 6 12"/>
           </svg>
@@ -193,11 +188,11 @@ export class MonthView extends LitElement {
             !cell.currentMonth ? 'other-month' : '',
             isSelected ? 'selected' : '',
             isToday ? 'today' : '',
+            hasTodos ? 'has-todos' : '',
           ].filter(Boolean).join(' ');
           return html`
             <button class="day" @click=${() => this._select(cell.date)}>
               <span class=${numClass}>${cell.date.getDate()}</span>
-              ${hasTodos ? html`<span class="dot ${isSelected ? 'selected-day' : isToday ? 'has-today' : ''}"></span>` : ''}
             </button>
           `;
         })}
