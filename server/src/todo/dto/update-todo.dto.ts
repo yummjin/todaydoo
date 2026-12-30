@@ -15,4 +15,8 @@ export class UpdateTodoDto {
   @IsBoolean()
   @IsOptional()
   done?: boolean;
+
+  @IsString()
+  @IsOptional()
+  date?: string;
 }

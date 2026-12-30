@@ -14,6 +14,7 @@ model Todo {
   date      String
   priority  Priority @default(MEDIUM)
   done      Boolean  @default(false)
+  order     Int      @default(0)
   createdAt DateTime @default(now())
 }
 

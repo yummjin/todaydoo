@@ -10,13 +10,26 @@ import {
   ParseIntPipe,
   BadRequestException,
 } from '@nestjs/common';
+import { IsArray as IsArrayDecorator, IsInt as IsIntDecorator } from 'class-validator';
 import { TodoService } from './todo.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
 
+class ReorderDto {
+  @IsArrayDecorator()
+  @IsIntDecorator({ each: true })
+  ids: number[];
+}
+
 @Controller('todos')
 export class TodoController {
   constructor(private readonly todoService: TodoService) {}
+
+  @Get('month')
+  findByMonth(@Query('month') month: string) {
+    if (!month) throw new BadRequestException('month query parameter is required');
+    return this.todoService.findByMonth(month);
+  }
 
   @Get()
   findByDate(@Query('date') date: string) {
@@ -27,6 +40,11 @@ export class TodoController {
   @Post()
   create(@Body() dto: CreateTodoDto) {
     return this.todoService.create(dto);
+  }
+
+  @Patch('reorder')
+  reorder(@Body() dto: ReorderDto) {
+    return this.todoService.reorder(dto.ids);
   }
 
   @Patch(':id')

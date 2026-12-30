@@ -18,4 +18,5 @@ export interface UpdateTodoDto {
   title?: string;
   priority?: Priority;
   done?: boolean;
+  date?: string;
 }

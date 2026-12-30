@@ -42,3 +42,22 @@ export async function deleteTodo(id: number): Promise<void> {
     throw new Error(`할일 삭제 실패: ${res.status}`);
   }
 }
+
+export async function reorderTodos(ids: number[]): Promise<void> {
+  const res = await fetch(`${BASE_URL}/todos/reorder`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) throw new Error(`순서 변경 실패: ${res.status}`);
+}
+
+export async function fetchSomedayTodos(): Promise<Todo[]> {
+  return fetchTodos('someday');
+}
+
+export async function fetchTodosByMonth(month: string): Promise<Todo[]> {
+  const res = await fetch(`${BASE_URL}/todos/month?month=${month}`);
+  if (!res.ok) throw new Error(`월간 조회 실패: ${res.status}`);
+  return res.json();
+}

@@ -10,14 +10,23 @@ export class TodoService {
   findByDate(date: string) {
     return this.prisma.todo.findMany({
       where: { date },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { order: 'asc' },
     });
   }
 
-  create(dto: CreateTodoDto) {
+  findByMonth(month: string) {
+    return this.prisma.todo.findMany({
+      where: { date: { startsWith: month } },
+      orderBy: { date: 'asc' },
+    });
+  }
+
+  async create(dto: CreateTodoDto) {
     if (dto.title.trim() === '') {
       throw new BadRequestException('title은 빈 문자열일 수 없어요.');
     }
+
+    const count = await this.prisma.todo.count({ where: { date: dto.date } });
 
     return this.prisma.todo.create({
       data: {
@@ -25,6 +34,7 @@ export class TodoService {
         date: dto.date,
         priority: dto.priority ?? 'MEDIUM',
         done: false,
+        order: count,
       },
     });
   }
@@ -40,6 +50,14 @@ export class TodoService {
       where: { id },
       data: dto,
     });
+  }
+
+  async reorder(ids: number[]) {
+    await this.prisma.$transaction(
+      ids.map((id, index) =>
+        this.prisma.todo.update({ where: { id }, data: { order: index } }),
+      ),
+    );
   }
 
   async remove(id: number) {
