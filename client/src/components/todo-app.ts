@@ -86,14 +86,16 @@ export class TodoApp extends LitElement {
       background: #ffffff;
       border: 1px solid rgba(25, 25, 25, 0.06);
       border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(25, 25, 25, 0.04);
       overflow: hidden;
     }
     .card + .card {
       margin-top: 12px;
     }
     .card [data-empty] {
-      padding: 12px 16px 16px;
+      margin: 0;
+      padding: 20px 16px;
+      text-align: center;
+      border-top: 1px solid rgba(25, 25, 25, 0.06);
     }
     .card .loader {
       padding: 16px 0;
@@ -109,7 +111,6 @@ export class TodoApp extends LitElement {
       padding: 14px 16px 4px;
       font-size: 13px;
       font-weight: 600;
-      letter-spacing: 0.02em;
       line-height: 1.2;
       color: #222222;
       cursor: pointer;
