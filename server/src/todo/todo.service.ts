@@ -14,6 +14,13 @@ export class TodoService {
     });
   }
 
+  findPending() {
+    return this.prisma.todo.findMany({
+      where: { done: false },
+      orderBy: [{ date: 'asc' }, { order: 'asc' }],
+    });
+  }
+
   findByMonth(month: string) {
     return this.prisma.todo.findMany({
       where: { date: { startsWith: month } },

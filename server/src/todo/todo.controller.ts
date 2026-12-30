@@ -25,6 +25,11 @@ class ReorderDto {
 export class TodoController {
   constructor(private readonly todoService: TodoService) {}
 
+  @Get('pending')
+  findPending() {
+    return this.todoService.findPending();
+  }
+
   @Get('month')
   findByMonth(@Query('month') month: string) {
     if (!month) throw new BadRequestException('month query parameter is required');

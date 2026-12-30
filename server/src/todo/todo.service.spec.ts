@@ -30,6 +30,24 @@ describe('TodoService', () => {
     service = module.get<TodoService>(TodoService);
   });
 
+  it('끝내지 않은 할일을 날짜, 순서대로 모두 반환해야 한다', async () => {
+    // given
+    mockPrisma.todo.findMany.mockResolvedValue([
+      { id: 1, title: '할일1', date: '2026-12-21', priority: 'HIGH', done: false },
+      { id: 2, title: '할일2', date: 'someday', priority: 'LOW', done: false },
+    ]);
+
+    // when
+    const result = await service.findPending();
+
+    // then
+    expect(result).toHaveLength(2);
+    expect(mockPrisma.todo.findMany).toHaveBeenCalledWith({
+      where: { done: false },
+      orderBy: [{ date: 'asc' }, { order: 'asc' }],
+    });
+  });
+
   // S1
   it('날짜에 해당하는 할일 목록을 반환해야 한다', async () => {
     // given
