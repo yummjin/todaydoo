@@ -22,7 +22,7 @@ export class TodoApp extends LitElement {
       font-family:
         "Color Emoji", system-ui, -apple-system,
         "Segoe UI", Roboto, Helvetica, "Malgun Gothic", Arial, sans-serif;
-      color: #191919;
+      color: #222222;
       background: #ffffff;
       overflow: hidden;
     }
@@ -34,12 +34,13 @@ export class TodoApp extends LitElement {
       align-items: center;
       padding: 0 20px;
       height: 54px;
-      border-bottom: 1px solid rgba(25, 25, 25, 0.05);
     }
     h1 {
       margin: 0;
-      font-size: 18px;
-      font-weight: 600;
+      font-family: "Lilita One", system-ui, sans-serif;
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: -0.25px;
       line-height: 1;
       flex: 1;
     }
@@ -77,20 +78,72 @@ export class TodoApp extends LitElement {
       flex: 1;
       overflow-y: auto;
       overflow-x: hidden;
-      padding: 8px 16px 24px;
+      padding: 12px 16px 24px;
+      background: rgba(25, 25, 25, 0.03);
     }
-    .someday-section {
-      margin-top: 24px;
+    /* ── section card ── */
+    .card {
+      background: #ffffff;
+      border: 1px solid rgba(25, 25, 25, 0.06);
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(25, 25, 25, 0.04);
+      overflow: hidden;
+    }
+    .card + .card {
+      margin-top: 12px;
+    }
+    .card [data-empty] {
+      padding: 12px 16px 16px;
+    }
+    .card .loader {
+      padding: 16px 0;
+    }
+    .card .error-state {
+      margin: 4px 12px 12px;
     }
     .section-title {
-      font-size: 20px;
-      font-weight: 700;
-      color: #191919;
-      margin: 0 0 12px 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 14px 16px 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
       line-height: 1.2;
+      color: #222222;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
     .section-title.daisy {
       color: #DD88C1;
+    }
+    .section-title.collapsed {
+      padding-bottom: 14px;
+    }
+    .section-title svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      transition: transform 200ms;
+    }
+    .section-title svg.open {
+      transform: rotate(90deg);
+    }
+    .section-title .count {
+      min-width: 18px;
+      height: 16px;
+      padding: 0 5px;
+      background: rgba(221, 136, 193, 0.12);
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #DD88C1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
     }
 
 
@@ -168,13 +221,96 @@ export class TodoApp extends LitElement {
       color: rgba(25, 25, 25, 0.4);
       line-height: 1.6;
     }
-    [data-error] {
-      padding: 8px 12px;
-      margin-bottom: 8px;
+    /* 목록 로드 실패 — 인라인 상태 카드 */
+    .error-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0;
+      padding: 24px 16px;
+      text-align: center;
+      background: rgba(221, 136, 193, 0.04);
+      border: 1px solid rgba(221, 136, 193, 0.12);
+      border-radius: 12px;
+    }
+    .error-state svg {
+      width: 28px;
+      height: 28px;
+      color: #DD88C1;
+    }
+    .error-state .error-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: #222222;
+    }
+    .error-state .error-desc {
+      margin: 0;
+      font-size: 13px;
+      color: rgba(25, 25, 25, 0.5);
+      line-height: 1.5;
+    }
+    .retry-btn {
+      margin-top: 4px;
+      border: none;
+      background: #222222;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: opacity 200ms;
+    }
+    .retry-btn:hover { opacity: 0.85; }
+
+    /* 작업 실패 — 하단 토스트 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      box-sizing: border-box;
+      padding: 10px 8px 10px 14px;
+      background: #222222;
+      color: #fff;
       font-size: 14px;
-      color: #e13e39;
-      background: rgba(225, 62, 57, 0.06);
-      border-radius: 10px;
+      line-height: 1.4;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(34, 34, 34, 0.18);
+      animation: toast-in 200ms ease;
+    }
+    .toast .toast-icon {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      color: #DD88C1;
+    }
+    .toast .toast-msg { flex: 1; }
+    .toast button {
+      flex-shrink: 0;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.6);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .toast button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+    @keyframes toast-in {
+      from { transform: translate(-50%, 12px); opacity: 0; }
+      to   { transform: translate(-50%, 0);    opacity: 1; }
     }
 
     /* ── loader ── */
@@ -203,13 +339,15 @@ export class TodoApp extends LitElement {
   @state() private _loading = false;
   @state() private _somedayOpen = true;
   @state() private _slideDir: 'slide-next' | 'slide-prev' | null = null;
-  @state() private error: string | null = null;
+  @state() private _loadError: string | null = null;
+  @state() private _toast: string | null = null;
   @state() private _dragId: number | null = null;
   @state() private _dragOverId: number | null = null;
   @state() private _insertBefore = true;
 
   private _touchStartX = 0;
   private _pendingLoad: Promise<void> = Promise.resolve();
+  private _toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   override get updateComplete(): Promise<boolean> {
     return super.updateComplete.then(r =>
@@ -236,9 +374,9 @@ export class TodoApp extends LitElement {
     this.todos = [];
     try {
       this.todos = await fetchTodos(this.date);
-      this.error = null;
+      this._loadError = null;
     } catch (e) {
-      this.error = e instanceof Error ? e.message : '오류가 발생했습니다';
+      this._loadError = this._errorMessage(e, '할 일을 불러오지 못했어요');
     } finally {
       this._loading = false;
     }
@@ -247,13 +385,42 @@ export class TodoApp extends LitElement {
   private async _loadSomeday() {
     try {
       this.somedayTodos = await fetchSomedayTodos();
-    } catch { /* silent */ }
+    } catch (e) {
+      this._showError(e, '언젠가 목록을 불러오지 못했어요');
+    }
   }
 
   private async _loadMonth(ym = this.date.slice(0, 7)) {
     try {
       this.monthTodos = await fetchTodosByMonth(ym);
-    } catch { /* silent */ }
+    } catch (e) {
+      this._showError(e, '월간 일정을 불러오지 못했어요');
+    }
+  }
+
+  // ── error toast ─────────────────────────────────────────────────────────────
+  private _showError(err: unknown, fallback: string) {
+    this._toast = this._errorMessage(err, fallback);
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => { this._toast = null; }, 4000);
+  }
+
+  /** fetch 네트워크 실패(TypeError: Failed to fetch 등) 원문은 숨기고 안내 문구로 바꿔요 */
+  private _errorMessage(err: unknown, fallback: string): string {
+    if (err instanceof TypeError || !(err instanceof Error)) {
+      return `${fallback} · 네트워크 연결을 확인해 주세요`;
+    }
+    return err.message;
+  }
+
+  private _dismissToast() {
+    clearTimeout(this._toastTimer);
+    this._toast = null;
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._toastTimer);
   }
 
   // ── drag & drop ──────────────────────────────────────────────────────────────
@@ -337,9 +504,8 @@ export class TodoApp extends LitElement {
           this.somedayTodos = this.somedayTodos.filter(t => t.id !== dragId);
           this.todos = [...this.todos, updated];
         }
-        this.error = null;
       } catch (err) {
-        this.error = err instanceof Error ? err.message : '이동 실패';
+        this._showError(err, '이동 실패');
         return;
       }
     }
@@ -357,7 +523,7 @@ export class TodoApp extends LitElement {
     else this.somedayTodos = arr;
 
     // persist order
-    reorderTodos(arr.map(t => t.id)).catch(() => {});
+    reorderTodos(arr.map(t => t.id)).catch(err => this._showError(err, '순서 변경 실패'));
   }
 
   // ── date shift ──────────────────────────────────────────────────────────────
@@ -386,9 +552,8 @@ export class TodoApp extends LitElement {
       } else {
         this.todos = [...this.todos, created];
       }
-      this.error = null;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : '추가 실패';
+      this._showError(err, '추가 실패');
     }
   }
 
@@ -403,15 +568,13 @@ export class TodoApp extends LitElement {
   private async handleTodoToggle(e: CustomEvent<{ id: number; dto: UpdateTodoDto }>) {
     try {
       this._applyUpdate(await updateTodo(e.detail.id, e.detail.dto));
-      this.error = null;
-    } catch (err) { this.error = err instanceof Error ? err.message : '수정 실패'; }
+    } catch (err) { this._showError(err, '수정 실패'); }
   }
 
   private async handleTodoUpdate(e: CustomEvent<{ id: number; dto: UpdateTodoDto }>) {
     try {
       this._applyUpdate(await updateTodo(e.detail.id, e.detail.dto));
-      this.error = null;
-    } catch (err) { this.error = err instanceof Error ? err.message : '수정 실패'; }
+    } catch (err) { this._showError(err, '수정 실패'); }
   }
 
   private async handleTodoDelete(e: CustomEvent<{ id: number }>) {
@@ -422,8 +585,7 @@ export class TodoApp extends LitElement {
       } else {
         this.somedayTodos = this.somedayTodos.filter(t => t.id !== e.detail.id);
       }
-      this.error = null;
-    } catch (err) { this.error = err instanceof Error ? err.message : '삭제 실패'; }
+    } catch (err) { this._showError(err, '삭제 실패'); }
   }
 
   // ── render helpers ───────────────────────────────────────────────────────────
@@ -435,11 +597,12 @@ export class TodoApp extends LitElement {
 
   private _renderTodaySection() {
     return html`
-      <div data-section="today">
+      <div class="card" data-section="today">
         <todo-form .date=${this.date} @todo-add=${this.handleTodoAdd}></todo-form>
-        ${this.error ? html`<p data-error>${this.error}</p>` : ''}
         ${this._loading && this._dragId === null
           ? html`<div class="loader"><div class="loader-track"></div></div>`
+          : this._loadError
+            ? this._renderLoadError()
           : this.todos.length === 0
             ? html`<p data-empty>오늘 할 일을 추가해 보세요 ✍️</p>`
             : this.todos.map(t => html`
@@ -452,11 +615,41 @@ export class TodoApp extends LitElement {
     `;
   }
 
+  private _renderLoadError() {
+    return html`
+      <div class="error-state" data-error role="alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <p class="error-title">할 일을 불러오지 못했어요</p>
+        <p class="error-desc">네트워크 상태를 확인하고 다시 시도해 주세요.</p>
+        <button class="retry-btn" type="button" @click=${() => { this._pendingLoad = this._loadToday(); }}>다시 시도</button>
+      </div>
+    `;
+  }
+
+  private _renderToast() {
+    if (!this._toast) return '';
+    return html`
+      <div class="toast" data-error role="alert" aria-live="assertive">
+        <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span class="toast-msg">${this._toast}</span>
+        <button type="button" aria-label="닫기" @click=${this._dismissToast}>닫기</button>
+      </div>
+    `;
+  }
+
   private _renderSomedaySection() {
     return html`
-      <div class="someday-section" data-section="someday">
-        <p class="section-title daisy" @click=${() => { this._somedayOpen = !this._somedayOpen; }} style="cursor:pointer; display:flex; align-items:center; gap:6px;">
-          <svg style="width:14px;height:14px;flex-shrink:0;transition:transform 200ms;transform:${this._somedayOpen ? 'rotate(90deg)' : 'rotate(0)'}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="card" data-section="someday">
+        <p class="section-title daisy ${this._somedayOpen ? '' : 'collapsed'}" @click=${() => { this._somedayOpen = !this._somedayOpen; }}>
+          <svg class=${this._somedayOpen ? 'open' : ''} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 4 10 8 6 12"/>
           </svg>
           언젠가
@@ -548,6 +741,8 @@ export class TodoApp extends LitElement {
         ${this._renderTodaySection()}
         ${this._renderSomedaySection()}
       </div>
+
+      ${this._renderToast()}
 
     `;
   }

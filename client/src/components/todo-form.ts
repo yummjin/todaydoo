@@ -13,7 +13,6 @@ export class TodoForm extends LitElement {
       gap: 8px;
       min-height: 52px;
       padding: 0 16px;
-      border-top: 1px solid rgba(25, 25, 25, 0.06);
     }
     input[name="title"] {
       flex: 1;
@@ -21,7 +20,7 @@ export class TodoForm extends LitElement {
       background: transparent;
       font-family: inherit;
       font-size: 14px;
-      color: #191919;
+      color: #222222;
       outline: none;
       padding: 3px 0 0;
     }
@@ -42,7 +41,7 @@ export class TodoForm extends LitElement {
       align-self: center;
     }
     select:hover {
-      color: #191919;
+      color: #222222;
     }
     button[type="submit"] {
       border: none;

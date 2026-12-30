@@ -11,8 +11,8 @@ export class TodoItem extends LitElement {
       display: flex;
       align-items: center;
       gap: 0;
-      min-height: 52px;
-      padding: 0 16px;
+      min-height: 40px;
+      padding: 0 12px;
       position: relative;
       cursor: default;
       border-top: 1px solid rgba(25, 25, 25, 0.06);
@@ -50,12 +50,12 @@ export class TodoItem extends LitElement {
       display: block;
       pointer-events: none;
     }
-    /* 커스텀 체크박스 20×20 */
+    /* 커스텀 체크박스 18×18 */
     .checkbox-wrap {
       flex-shrink: 0;
-      width: 20px;
-      height: 20px;
-      margin-right: 12px;
+      width: 18px;
+      height: 18px;
+      margin-right: 10px;
       position: relative;
     }
     .checkbox-wrap input[type="checkbox"] {
@@ -68,9 +68,9 @@ export class TodoItem extends LitElement {
       z-index: 1;
     }
     .checkbox-box {
-      width: 20px;
-      height: 20px;
-      border-radius: 6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
       border: 1.5px solid rgba(25, 25, 25, 0.4);
       box-sizing: border-box;
       display: flex;
@@ -83,15 +83,15 @@ export class TodoItem extends LitElement {
       border-color: #89BC62;
     }
     .priority-HIGH .checkbox-box   { border-color: #DD88C1; }
-    .priority-MEDIUM .checkbox-box { border-color: #F0BE3C; }
+    .priority-MEDIUM .checkbox-box { border-color: #89BC62; }
     .priority-LOW .checkbox-box    { border-color: #407ADD; }
     .priority-HIGH input:checked ~ .checkbox-box   { background: #DD88C1; border-color: #DD88C1; }
-    .priority-MEDIUM input:checked ~ .checkbox-box { background: #F0BE3C; border-color: #F0BE3C; }
+    .priority-MEDIUM input:checked ~ .checkbox-box { background: #89BC62; border-color: #89BC62; }
     .priority-LOW input:checked ~ .checkbox-box    { background: #407ADD; border-color: #407ADD; }
     .check-mark {
       display: none;
-      width: 9px;
-      height: 6px;
+      width: 8px;
+      height: 5px;
       border-left: 1.5px solid #fff;
       border-bottom: 1.5px solid #fff;
       transform: rotate(-45deg) translateY(-1px);
@@ -105,11 +105,11 @@ export class TodoItem extends LitElement {
       border: none;
       background: transparent;
       font-family: inherit;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 400;
       line-height: 1.4;
-      color: #191919;
-      padding: 16px 4px;
+      color: #222222;
+      padding: 9px 4px;
       outline: none;
       white-space: nowrap;
       overflow: hidden;
@@ -159,8 +159,8 @@ export class TodoItem extends LitElement {
       opacity: 1;
     }
     button:hover {
-      color: #e13e39;
-      background: rgba(225, 62, 57, 0.08);
+      color: #DD88C1;
+      background: rgba(221, 136, 193, 0.08);
     }
   `;
 
