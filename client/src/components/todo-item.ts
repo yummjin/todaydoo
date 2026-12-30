@@ -11,24 +11,51 @@ export class TodoItem extends LitElement {
       display: flex;
       align-items: center;
       gap: 0;
-      height: 40px;
-      border-radius: 10px;
-      padding: 0 8px;
-      transition: background 200ms;
+      min-height: 52px;
+      padding: 0 16px;
       position: relative;
+      cursor: default;
+      border-top: 1px solid rgba(25, 25, 25, 0.06);
     }
-    .item:hover {
-      background: rgba(25, 25, 25, 0.06);
+    :host(.dragging) .item {
+      opacity: 0.4;
     }
-    .item + .item {
-      border-top: 1px solid rgba(25, 25, 25, 0.05);
+    /* 드래그 핸들 — 절대 위치로 레이아웃 흐름 밖에 배치 */
+    .drag-handle {
+      position: absolute;
+      left: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(25, 25, 25, 0.25);
+      opacity: 0;
+      transition: opacity 200ms;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-drag: element;
     }
-    /* 커스텀 체크박스 17×17 */
+    .item:hover .drag-handle {
+      opacity: 1;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+    .drag-handle svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+      pointer-events: none;
+    }
+    /* 커스텀 체크박스 20×20 */
     .checkbox-wrap {
       flex-shrink: 0;
-      width: 17px;
-      height: 17px;
-      margin-right: 10px;
+      width: 20px;
+      height: 20px;
+      margin-right: 12px;
       position: relative;
     }
     .checkbox-wrap input[type="checkbox"] {
@@ -41,9 +68,9 @@ export class TodoItem extends LitElement {
       z-index: 1;
     }
     .checkbox-box {
-      width: 17px;
-      height: 17px;
-      border-radius: 4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
       border: 1.5px solid rgba(25, 25, 25, 0.4);
       box-sizing: border-box;
       display: flex;
@@ -52,15 +79,15 @@ export class TodoItem extends LitElement {
       transition: border-color 200ms, background 200ms;
     }
     .checkbox-wrap input:checked ~ .checkbox-box {
-      background: rgba(25, 25, 25, 0.12);
-      border-color: rgba(25, 25, 25, 0.12);
+      background: #89BC62;
+      border-color: #89BC62;
     }
-    .priority-HIGH .checkbox-box  { border-color: #e13e39; }
-    .priority-MEDIUM .checkbox-box { border-color: #f5a623; }
-    .priority-LOW .checkbox-box    { border-color: #4772fa; }
-    .priority-HIGH input:checked ~ .checkbox-box  { background: #e13e39; border-color: #e13e39; }
-    .priority-MEDIUM input:checked ~ .checkbox-box { background: #f5a623; border-color: #f5a623; }
-    .priority-LOW input:checked ~ .checkbox-box    { background: #4772fa; border-color: #4772fa; }
+    .priority-HIGH .checkbox-box   { border-color: #DD88C1; }
+    .priority-MEDIUM .checkbox-box { border-color: #F0BE3C; }
+    .priority-LOW .checkbox-box    { border-color: #407ADD; }
+    .priority-HIGH input:checked ~ .checkbox-box   { background: #DD88C1; border-color: #DD88C1; }
+    .priority-MEDIUM input:checked ~ .checkbox-box { background: #F0BE3C; border-color: #F0BE3C; }
+    .priority-LOW input:checked ~ .checkbox-box    { background: #407ADD; border-color: #407ADD; }
     .check-mark {
       display: none;
       width: 9px;
@@ -78,18 +105,18 @@ export class TodoItem extends LitElement {
       border: none;
       background: transparent;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 400;
-      line-height: 40px;
+      line-height: 1.4;
       color: #191919;
-      padding: 0 4px;
+      padding: 16px 4px;
       outline: none;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .title:focus {
-      outline: 1px solid rgba(71, 114, 250, 0.4);
+      outline: 1px solid rgba(64, 122, 221, 0.4);
       border-radius: 4px;
     }
     /* 완료 취소선 */
@@ -189,6 +216,13 @@ export class TodoItem extends LitElement {
   render() {
     return html`
       <div class="item ${this.todo.done ? 'done' : ''}">
+        <span class="drag-handle" draggable="true" aria-hidden="true">
+          <svg viewBox="0 0 10 10" fill="currentColor">
+            <circle cx="3" cy="2.5" r="1"/><circle cx="7" cy="2.5" r="1"/>
+            <circle cx="3" cy="5" r="1"/><circle cx="7" cy="5" r="1"/>
+            <circle cx="3" cy="7.5" r="1"/><circle cx="7" cy="7.5" r="1"/>
+          </svg>
+        </span>
         <label class="checkbox-wrap priority-${this.todo.priority}">
           <input
             type="checkbox"

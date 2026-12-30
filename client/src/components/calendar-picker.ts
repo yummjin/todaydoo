@@ -154,11 +154,11 @@ export class CalendarPicker extends LitElement {
       color: rgba(25, 25, 25, 0.4);
     }
     .day.today:not(.selected) {
-      color: #4772fa;
+      color: #407ADD;
       font-weight: 600;
     }
     .day.selected {
-      background: #4772fa;
+      background: #407ADD;
       color: #ffffff;
       font-weight: 600;
     }

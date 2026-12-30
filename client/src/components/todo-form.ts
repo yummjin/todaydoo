@@ -6,16 +6,14 @@ export class TodoForm extends LitElement {
   static styles = css`
     :host {
       display: block;
-      padding-bottom: 16px;
     }
     form {
       display: flex;
       align-items: center;
       gap: 8px;
-      height: 39px;
-      background: rgba(25, 25, 25, 0.03);
-      border-radius: 10px;
-      padding: 0 12px;
+      min-height: 52px;
+      padding: 0 16px;
+      border-top: 1px solid rgba(25, 25, 25, 0.06);
     }
     input[name="title"] {
       flex: 1;
@@ -51,7 +49,7 @@ export class TodoForm extends LitElement {
       background: transparent;
       font-family: inherit;
       font-size: 13px;
-      color: #4772fa;
+      color: #407ADD;
       font-weight: 600;
       cursor: pointer;
       padding: 0 4px;
@@ -66,11 +64,12 @@ export class TodoForm extends LitElement {
       opacity: 0.3;
     }
     button[type="submit"]:not(:disabled):hover {
-      background: rgba(71, 114, 250, 0.08);
+      background: rgba(64, 122, 221, 0.08);
     }
   `;
 
   @property({ type: String }) date = '';
+  @property({ type: String }) placeholder = '할일을 입력하세요';
 
   @state() private inputTitle = '';
   @state() private priority: Priority = 'MEDIUM';
@@ -110,7 +109,7 @@ export class TodoForm extends LitElement {
         <input
           name="title"
           type="text"
-          placeholder="할일을 입력하세요"
+          placeholder=${this.placeholder}
           .value=${this.inputTitle}
           @input=${this.handleTitleInput}
         />
