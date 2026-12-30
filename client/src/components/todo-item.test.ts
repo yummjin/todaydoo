@@ -13,6 +13,7 @@ const mockBridgeCall = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockBridgeCall.mockResolvedValue(undefined);
   (BridgeClient as ReturnType<typeof vi.fn>).mockImplementation(() => ({
     call: mockBridgeCall,
   }));
@@ -32,7 +33,8 @@ describe('TodoItem', () => {
     checkbox.click();
     await el.updateComplete;
 
-    expect(mockBridgeCall).toHaveBeenCalledWith('haptic', 'light');
+    // 햅틱은 동적 import 뒤에 호출되므로 다음 틱까지 기다려요
+    await vi.waitFor(() => expect(mockBridgeCall).toHaveBeenCalledWith('haptic', 'light'));
   });
 
   it('브라우저 환경에서 완료 체크하면 햅틱이 호출되지 않아야 한다', async () => {

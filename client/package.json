@@ -15,6 +15,7 @@
     "@open-wc/testing": "^4",
     "@types/node": "^20",
     "@web/test-runner": "^0.19",
+    "jsdom": "^29.1.1",
     "typescript": "^5",
     "vite": "^5",
     "vitest": "^2"
