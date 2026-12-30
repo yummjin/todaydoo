@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TodayDoo</title>
+    <link rel="stylesheet" href="tray.css" />
+    <script type="module" src="tray.js"></script>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="head">
+        <h1>전체 할일</h1>
+        <span class="count" id="count"></span>
+        <button class="refresh" id="refresh" type="button" aria-label="새로고침">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </header>
+      <section class="list" id="list" aria-live="polite"></section>
+      <footer class="foot">
+        <button class="open" id="open" type="button">TodayDoo 열기</button>
+      </footer>
+    </main>
+  </body>
+</html>
