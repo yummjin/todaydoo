@@ -179,6 +179,19 @@ export class TodoItem extends LitElement {
       color: #407ADD;
       font-weight: 600;
     }
+    /* 삭제 버튼 — PC(마우스 환경)에서만 수정 버튼 옆에 둬요. 모바일은 스와이프로 지워요 */
+    .delete-btn {
+      display: none;
+    }
+    .delete-btn:hover {
+      color: #DD88C1;
+      background: rgba(221, 136, 193, 0.1);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .delete-btn {
+        display: inline-block;
+      }
+    }
     /* 터치 기기는 hover가 없으므로 항상 노출 */
     @media (hover: none) {
       button {
@@ -420,6 +433,14 @@ export class TodoItem extends LitElement {
           @mousedown=${(e: MouseEvent) => { if (this._editing) e.preventDefault(); }}
           @click=${this._onEditButton}
         >${this._editing ? '저장' : '수정'}</button>
+        ${this._editing ? '' : html`
+          <button
+            type="button"
+            class="delete-btn"
+            aria-label="할 일 삭제"
+            @click=${this.handleDelete}
+          >삭제</button>
+        `}
       </div>
       </div>
       <priority-sheet
