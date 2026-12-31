@@ -94,8 +94,8 @@ export class TodoApp extends LitElement {
     .settings-icon {
       width: 22px;
       height: 22px;
-      -webkit-mask: var(--icon) center / 20px 20px no-repeat;
-      mask: var(--icon) center / 20px 20px no-repeat;
+      -webkit-mask: var(--icon) center / contain no-repeat;
+      mask: var(--icon) center / contain no-repeat;
     }
 
     /* ── desktop (≥960px) ── */
@@ -548,8 +548,21 @@ export class TodoApp extends LitElement {
     window.addEventListener('pageshow', this._onPageShow);
     this.addEventListener('settings-back', () => { this._page = 'main'; });
     this.addEventListener('settings-logout', () => { this._authenticated = false; this._page = 'main'; });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', this._onVvChange);
+      window.visualViewport.addEventListener('scroll', this._onVvChange);
+    }
     this._init();
   }
+
+  // iOS 키보드 대응: visualViewport 크기/스크롤 변화에 맞춰 호스트 높이와 위치를 고정해요.
+  // 키보드가 올라올 때 iOS가 페이지 전체를 스크롤시키는 현상을 막아요.
+  private _onVvChange = () => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    this.style.height = `${vv.height}px`;
+    this.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+  };
 
   private _onPageShow = (e: PageTransitionEvent) => {
     if (e.persisted) this._init();
@@ -652,6 +665,8 @@ export class TodoApp extends LitElement {
     this._desktopMq?.removeEventListener('change', this._onMqChange);
     window.removeEventListener('pagehide', this._onPageHide);
     window.removeEventListener('pageshow', this._onPageShow);
+    window.visualViewport?.removeEventListener('resize', this._onVvChange);
+    window.visualViewport?.removeEventListener('scroll', this._onVvChange);
     this._commitPendingDelete();
   }
 
