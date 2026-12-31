@@ -1,5 +1,11 @@
 import './components/todo-app';
 
+declare const Kakao: any;
+
+if (typeof Kakao !== 'undefined' && import.meta.env.VITE_KAKAO_JS_KEY) {
+  Kakao.init(import.meta.env.VITE_KAKAO_JS_KEY);
+}
+
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 }

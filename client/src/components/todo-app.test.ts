@@ -1,8 +1,9 @@
 import { fixture, html } from '@open-wc/testing';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { TodoApp } from './todo-app';
-import './todo-app';
 import { clearApiCache } from '../api';
+
+import './todo-app';
 
 describe('TodoApp', () => {
   const mockTodos = [
@@ -75,7 +76,14 @@ describe('TodoApp', () => {
   });
 
   it('처음 여는 날짜를 불러오다 실패하면 오류 배너가 표시되어야 한다', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    // /auth/refresh는 성공 처리해 _authenticated = true로 만들고,
+    // 투두 로드만 실패시켜 .error-state 렌더 확인
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/auth/refresh')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ accessToken: 'tok' }) });
+      }
+      return Promise.resolve({ ok: false, status: 500 });
+    });
 
     const el = await fixture<TodoApp>(html`<todo-app date="2026-12-21"></todo-app>`);
     await el.updateComplete;

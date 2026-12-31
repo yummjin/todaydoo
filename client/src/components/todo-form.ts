@@ -79,6 +79,7 @@ export class TodoForm extends LitElement {
       border-radius: 6px;
       transition: opacity 200ms;
       align-self: center;
+      white-space: nowrap;
     }
     button[type="submit"]:disabled {
       cursor: not-allowed;

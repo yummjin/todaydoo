@@ -5,10 +5,12 @@ import { styleMap } from 'lit/directives/style-map.js';
 import calendarIconUrl from '../assets/calendar-bulk.svg';
 import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
 import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, cachedTodos, cachedTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
+import { initAuth, logout } from '../auth';
 import './todo-form';
 import './todo-item';
 import './week-strip';
 import './month-view';
+import './login-page';
 
 type NavView = 'today' | 'month';
 
@@ -466,6 +468,7 @@ export class TodoApp extends LitElement {
 
   @property({ type: String }) date = toYMD(new Date());
 
+  @state() private _authenticated: boolean | null = null;
   @state() private _view: NavView = 'today';
   @state() private _isDesktop = false;
   @state() private todos: Todo[] = [];
@@ -511,8 +514,21 @@ export class TodoApp extends LitElement {
       this._onMqChange(this._desktopMq);
       this._desktopMq.addEventListener('change', this._onMqChange);
     }
-    this._loadSomeday();
     window.addEventListener('pagehide', this._onPageHide);
+    this._init();
+  }
+
+  private async _init() {
+    const ok = await initAuth();
+    this._authenticated = ok;
+    if (ok) {
+      this._loadSomeday();
+    }
+  }
+
+  private async _handleLogout() {
+    await logout();
+    this._authenticated = false;
   }
 
   /** 월간 캘린더가 화면에 보이는지 (모바일 월간 모드 또는 PC 사이드바) */
@@ -994,6 +1010,7 @@ export class TodoApp extends LitElement {
     return html`
       <div class="app-header desktop">
         <h1>TodayDoo</h1>
+        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">로그아웃</button>
       </div>
       <div class="desktop-body">
         <aside class="sidebar">${this._renderMonthView()}</aside>
@@ -1012,6 +1029,14 @@ export class TodoApp extends LitElement {
   }
 
   render() {
+    if (this._authenticated === null) {
+      return html`<div class="loader"><div class="loader-track"></div></div>`;
+    }
+
+    if (!this._authenticated) {
+      return html`<login-page></login-page>`;
+    }
+
     if (this._isDesktop) return this._renderDesktop();
 
     return html`
@@ -1025,6 +1050,7 @@ export class TodoApp extends LitElement {
         >
           <span class="cal-icon" style=${styleMap({ '--icon': `url("${calendarIconUrl}")` })} aria-hidden="true"></span>
         </button>
+        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃" style="font-size:12px;">로그아웃</button>
       </div>
 
       ${this._view === 'today'

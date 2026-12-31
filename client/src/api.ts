@@ -1,4 +1,5 @@
 import type { Todo, CreateTodoDto, UpdateTodoDto } from './types';
+import { authFetch } from './auth';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
@@ -20,7 +21,7 @@ function getList(key: string, url: string, errorLabel: string): Promise<Todo[]> 
   if (running) return running;
 
   const gen = generation.get(key) ?? 0;
-  const req = fetch(url)
+  const req = authFetch(url)
     .then(async (res) => {
       if (!res.ok) throw new Error(`${errorLabel}: ${res.status}`);
       const data: Todo[] = await res.json();
@@ -81,7 +82,7 @@ export function fetchTodos(date: string): Promise<Todo[]> {
 }
 
 export async function createTodo(dto: CreateTodoDto): Promise<Todo> {
-  const res = await fetch(`${BASE_URL}/todos`, {
+  const res = await authFetch(`${BASE_URL}/todos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dto),
@@ -95,7 +96,7 @@ export async function createTodo(dto: CreateTodoDto): Promise<Todo> {
 }
 
 export async function updateTodo(id: number, dto: UpdateTodoDto): Promise<Todo> {
-  const res = await fetch(`${BASE_URL}/todos/${id}`, {
+  const res = await authFetch(`${BASE_URL}/todos/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dto),
@@ -109,7 +110,7 @@ export async function updateTodo(id: number, dto: UpdateTodoDto): Promise<Todo> 
 }
 
 export async function deleteTodo(id: number): Promise<void> {
-  const res = await fetch(`${BASE_URL}/todos/${id}`, {
+  const res = await authFetch(`${BASE_URL}/todos/${id}`, {
     method: 'DELETE',
     keepalive: true, // 실행취소 대기 중 페이지를 닫아도 삭제 요청이 전송되도록
   });
@@ -120,7 +121,7 @@ export async function deleteTodo(id: number): Promise<void> {
 }
 
 export async function reorderTodos(ids: number[]): Promise<void> {
-  const res = await fetch(`${BASE_URL}/todos/reorder`, {
+  const res = await authFetch(`${BASE_URL}/todos/reorder`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
