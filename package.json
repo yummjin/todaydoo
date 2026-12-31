@@ -2,6 +2,7 @@
   "name": "todaydoo",
   "private": true,
   "scripts": {
+    "dev": "npm run --prefix server start:dev & npm run --prefix client dev",
     "prepare": "lefthook install"
   },
   "devDependencies": {
