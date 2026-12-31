@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem},
@@ -6,6 +7,10 @@ use tauri::{
     AppHandle, Emitter, Manager, RunEvent, WindowEvent,
 };
 use tauri_plugin_positioner::{Position, WindowExt};
+
+pub struct AppState {
+    pub token: Mutex<Option<String>>,
+}
 
 const API_URL: &str = match option_env!("TODAYDOO_API_URL") {
     Some(url) => url,
@@ -28,8 +33,13 @@ struct DonePatch {
     done: bool,
 }
 
-async fn request_pending() -> Result<Vec<Todo>, String> {
-    let res = reqwest::get(format!("{API_URL}/todos/pending"))
+async fn request_pending(token: Option<String>) -> Result<Vec<Todo>, String> {
+    let mut req = reqwest::Client::new().get(format!("{API_URL}/todos/pending"));
+    if let Some(t) = token {
+        req = req.header("Authorization", format!("Bearer {t}"));
+    }
+    let res = req
+        .send()
         .await
         .map_err(|e| format!("서버에 연결하지 못했어요: {e}"))?;
     if !res.status().is_success() {
@@ -48,17 +58,28 @@ fn set_tray_count(app: &AppHandle, count: usize) {
 }
 
 #[tauri::command]
-async fn fetch_pending(app: AppHandle) -> Result<Vec<Todo>, String> {
-    let todos = request_pending().await?;
+fn set_token(state: tauri::State<'_, AppState>, token: String) {
+    *state.token.lock().unwrap() = Some(token);
+}
+
+#[tauri::command]
+async fn fetch_pending(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<Vec<Todo>, String> {
+    let token = state.token.lock().unwrap().clone();
+    let todos = request_pending(token).await?;
     set_tray_count(&app, todos.len());
     Ok(todos)
 }
 
 #[tauri::command]
-async fn set_done(id: i64, done: bool) -> Result<Todo, String> {
-    let res = reqwest::Client::new()
+async fn set_done(id: i64, done: bool, state: tauri::State<'_, AppState>) -> Result<Todo, String> {
+    let token = state.token.lock().unwrap().clone();
+    let mut req = reqwest::Client::new()
         .patch(format!("{API_URL}/todos/{id}"))
-        .json(&DonePatch { done })
+        .json(&DonePatch { done });
+    if let Some(t) = token {
+        req = req.header("Authorization", format!("Bearer {t}"));
+    }
+    let res = req
         .send()
         .await
         .map_err(|e| format!("서버에 연결하지 못했어요: {e}"))?;
@@ -101,7 +122,8 @@ fn toggle_tray_window(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
-        .invoke_handler(tauri::generate_handler![fetch_pending, set_done, open_main])
+        .manage(AppState { token: Mutex::new(None) })
+        .invoke_handler(tauri::generate_handler![set_token, fetch_pending, set_done, open_main])
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "TodayDoo 열기", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "종료", true, Some("CmdOrCtrl+Q"))?;
@@ -134,10 +156,11 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
-                    if let Ok(todos) = request_pending().await {
+                    tokio::time::sleep(REFRESH_INTERVAL).await;
+                    let token = handle.state::<AppState>().token.lock().unwrap().clone();
+                    if let Ok(todos) = request_pending(token).await {
                         set_tray_count(&handle, todos.len());
                     }
-                    tokio::time::sleep(REFRESH_INTERVAL).await;
                 }
             });
 

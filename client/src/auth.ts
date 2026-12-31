@@ -14,6 +14,12 @@ export function resetAuth(): void {
   accessToken = null;
 }
 
+function syncTokenToTauri(token: string): void {
+  if ('__TAURI__' in window) {
+    (window as any).__TAURI__.core.invoke('set_token', { token }).catch(() => {});
+  }
+}
+
 export async function initAuth(): Promise<boolean> {
   const hash = window.location.hash;
   if (hash) {
@@ -22,6 +28,7 @@ export async function initAuth(): Promise<boolean> {
     if (at) {
       accessToken = at;
       history.replaceState(null, '', window.location.pathname + window.location.search);
+      syncTokenToTauri(at);
       return true;
     }
   }
@@ -37,6 +44,7 @@ export async function initAuth(): Promise<boolean> {
 
   const data = await res.json();
   accessToken = data.accessToken;
+  syncTokenToTauri(data.accessToken);
   return true;
 }
 
