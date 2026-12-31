@@ -31,22 +31,25 @@ export class AuthController {
     const { accessToken, refreshToken } = await this.authService.kakaoCallback(code, deviceInfo(req));
     res.cookie(REFRESH_COOKIE, refreshToken, { ...REFRESH_COOKIE_OPTIONS, maxAge: THIRTY_DAYS_MS });
     const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:5173';
-    return res.redirect(`${clientUrl}#at=${accessToken}`);
+    // rt를 함께 넘겨 iOS PWA 환경에서 쿠키가 격리되더라도 localStorage로 세션을 유지할 수 있게 해요
+    return res.redirect(`${clientUrl}#at=${accessToken}&rt=${refreshToken}`);
   }
 
   @Post('refresh')
   async refresh(@Req() req: Request, @Res() res: Response) {
-    const token: string | undefined = req.cookies?.[REFRESH_COOKIE];
+    // 쿠키 우선, 없으면 body의 refreshToken 사용 (iOS PWA 쿠키 격리 대응)
+    const token: string | undefined = req.cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
     if (!token) return res.status(401).json({ message: 'refresh token이 없어요.' });
     const { accessToken, refreshToken } = await this.authService.refresh(token, deviceInfo(req));
     res.cookie(REFRESH_COOKIE, refreshToken, { ...REFRESH_COOKIE_OPTIONS, maxAge: THIRTY_DAYS_MS });
-    return res.json({ accessToken });
+    // 새 refreshToken도 body에 포함해 클라이언트가 localStorage를 갱신할 수 있게 해요
+    return res.json({ accessToken, refreshToken });
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('logout')
   async logout(@Req() req: Request & { user: { sub: number } }, @Res() res: Response) {
-    const token: string | undefined = (req as any).cookies?.[REFRESH_COOKIE];
+    const token: string | undefined = (req as any).cookies?.[REFRESH_COOKIE] ?? req.body?.refreshToken;
     if (token) await this.authService.logout(token);
     res.clearCookie(REFRESH_COOKIE, REFRESH_COOKIE_OPTIONS);
     return res.json({ message: '로그아웃 완료' });

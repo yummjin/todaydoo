@@ -1,5 +1,8 @@
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
+// iOS PWA에서 쿠키가 Safari 컨텍스트에 격리되는 문제를 localStorage fallback으로 보완해요
+const LS_RT_KEY = 'rt_v1';
+
 let accessToken: string | null = null;
 
 export function getAccessToken(): string | null {
@@ -20,29 +23,63 @@ function syncTokenToTauri(token: string): void {
   }
 }
 
+function saveRefreshToken(rt: string): void {
+  try { localStorage.setItem(LS_RT_KEY, rt); } catch { /* ignore */ }
+}
+
+function loadRefreshToken(): string | null {
+  try { return localStorage.getItem(LS_RT_KEY); } catch { return null; }
+}
+
+function clearRefreshToken(): void {
+  try { localStorage.removeItem(LS_RT_KEY); } catch { /* ignore */ }
+}
+
+/** 쿠키 우선, 실패 시 localStorage의 refreshToken으로 재시도해요 */
+async function tryRefresh(): Promise<{ accessToken: string; refreshToken: string } | null> {
+  // 1차: 쿠키 기반 (일반 브라우저, Android PWA)
+  let res = await fetch(`${BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+
+  // 2차: localStorage 기반 (iOS PWA 쿠키 격리 대응)
+  if (!res.ok) {
+    const rt = loadRefreshToken();
+    if (!rt) return null;
+    res = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: rt }),
+    });
+  }
+
+  if (!res.ok) {
+    clearRefreshToken();
+    return null;
+  }
+
+  const data = await res.json();
+  if (data.refreshToken) saveRefreshToken(data.refreshToken);
+  return data;
+}
+
 export async function initAuth(): Promise<boolean> {
   const hash = window.location.hash;
   if (hash) {
     const params = new URLSearchParams(hash.slice(1));
     const at = params.get('at');
+    const rt = params.get('rt');
     if (at) {
       accessToken = at;
+      if (rt) saveRefreshToken(rt);
       history.replaceState(null, '', window.location.pathname + window.location.search);
       syncTokenToTauri(at);
       return true;
     }
   }
 
-  const res = await fetch(`${BASE_URL}/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-  });
+  const data = await tryRefresh();
+  if (!data) return false;
 
-  if (!res.ok) {
-    return false;
-  }
-
-  const data = await res.json();
   accessToken = data.accessToken;
   syncTokenToTauri(data.accessToken);
   return true;
@@ -62,17 +99,12 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     return res;
   }
 
-  const refreshRes = await fetch(`${BASE_URL}/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-
-  if (!refreshRes.ok) {
+  const data = await tryRefresh();
+  if (!data) {
     accessToken = null;
     throw new Error('세션이 만료되었어요. 다시 로그인해 주세요.');
   }
 
-  const data = await refreshRes.json();
   accessToken = data.accessToken;
   syncTokenToTauri(data.accessToken);
 
@@ -84,8 +116,13 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
 }
 
 export async function logout(): Promise<void> {
-  await authFetch(`${BASE_URL}/auth/logout`, { method: 'POST' });
+  const rt = loadRefreshToken();
+  await authFetch(`${BASE_URL}/auth/logout`, {
+    method: 'POST',
+    ...(rt ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) } : {}),
+  });
   accessToken = null;
+  clearRefreshToken();
 }
 
 export interface DeviceInfo {
