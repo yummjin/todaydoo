@@ -11,14 +11,24 @@ const REFRESH_COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: 'none' 
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Get('kakao/callback')
-  async kakaoCallback(@Query('code') code: string, @Res() res: Response) {
-    const { refreshToken } = await this.authService.kakaoCallback(code);
+  @Get('dev/login')
+  async devLogin(@Res() res: Response) {
+    const { refreshToken } = await this.authService.devLogin();
 
     res.cookie(REFRESH_COOKIE, refreshToken, { ...REFRESH_COOKIE_OPTIONS, maxAge: THIRTY_DAYS_MS });
 
     const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:5173';
     return res.redirect(clientUrl);
+  }
+
+  @Get('kakao/callback')
+  async kakaoCallback(@Query('code') code: string, @Res() res: Response) {
+    const { accessToken, refreshToken } = await this.authService.kakaoCallback(code);
+
+    res.cookie(REFRESH_COOKIE, refreshToken, { ...REFRESH_COOKIE_OPTIONS, maxAge: THIRTY_DAYS_MS });
+
+    const clientUrl = process.env.CLIENT_URL ?? 'http://localhost:5173';
+    return res.redirect(`${clientUrl}#at=${accessToken}`);
   }
 
   @Post('refresh')

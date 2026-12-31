@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
@@ -29,6 +29,22 @@ export class AuthService {
     await this.prisma.todo.updateMany({
       where: { userId: null },
       data: { userId: user.id },
+    });
+
+    const { accessToken, refreshToken } = this.issueTokens(user.id);
+    await this.saveRefreshHash(user.id, refreshToken);
+    return { accessToken, refreshToken };
+  }
+
+  async devLogin(): Promise<{ accessToken: string; refreshToken: string }> {
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException();
+    }
+
+    const user = await this.prisma.user.upsert({
+      where: { kakaoId: '__dev__' },
+      update: {},
+      create: { kakaoId: '__dev__', nickname: '개발자', profileImage: '' },
     });
 
     const { accessToken, refreshToken } = this.issueTokens(user.id);
