@@ -8,6 +8,16 @@ datasource db {
   directUrl = env("DATABASE_URL_UNPOOLED")  // direct — 마이그레이션 전용
 }
 
+model User {
+  id               Int      @id @default(autoincrement())
+  kakaoId          String   @unique
+  nickname         String
+  profileImage     String   @default("")
+  refreshTokenHash String?
+  createdAt        DateTime @default(now())
+  todos            Todo[]
+}
+
 model Todo {
   id        Int      @id @default(autoincrement())
   title     String
@@ -16,6 +26,8 @@ model Todo {
   done      Boolean  @default(false)
   order     Int      @default(0)
   createdAt DateTime @default(now())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
 }
 
 enum Priority {

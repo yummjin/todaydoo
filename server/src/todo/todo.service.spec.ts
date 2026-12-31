@@ -11,6 +11,7 @@ const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
   },
 };
 
@@ -38,12 +39,12 @@ describe('TodoService', () => {
     ]);
 
     // when
-    const result = await service.findPending();
+    const result = await service.findPending(1);
 
     // then
     expect(result).toHaveLength(2);
     expect(mockPrisma.todo.findMany).toHaveBeenCalledWith({
-      where: { done: false },
+      where: { done: false, userId: 1 },
       orderBy: [{ date: 'asc' }, { order: 'asc' }],
     });
   });
@@ -58,12 +59,12 @@ describe('TodoService', () => {
     ]);
 
     // when
-    const result = await service.findByDate(date);
+    const result = await service.findByDate(date, 1);
 
     // then
     expect(result).toHaveLength(2);
     expect(mockPrisma.todo.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ date }) }),
+      expect.objectContaining({ where: expect.objectContaining({ date, userId: 1 }) }),
     );
   });
 
@@ -74,7 +75,7 @@ describe('TodoService', () => {
     mockPrisma.todo.create.mockResolvedValue({ id: 1, ...dto, done: false });
 
     // when
-    const result = await service.create(dto);
+    const result = await service.create(dto, 1);
 
     // then
     expect(result.done).toBe(false);
@@ -104,14 +105,14 @@ describe('TodoService', () => {
   it('할일을 삭제하면 조회 시 목록에 없어야 한다', async () => {
     // given
     mockPrisma.todo.findUnique.mockResolvedValue({
-      id: 1, title: '삭제될 할일', date: '2026-12-21', priority: Priority.MEDIUM, done: false,
+      id: 1, title: '삭제될 할일', date: '2026-12-21', priority: Priority.MEDIUM, done: false, userId: 1,
     });
     mockPrisma.todo.delete.mockResolvedValue({ id: 1 });
     mockPrisma.todo.findMany.mockResolvedValue([]);
 
     // when
-    await service.remove(1);
-    const result = await service.findByDate('2026-12-21');
+    await service.remove(1, 1);
+    const result = await service.findByDate('2026-12-21', 1);
 
     // then
     expect(result).toHaveLength(0);
@@ -141,7 +142,7 @@ describe('TodoService', () => {
     const dto = { title: '', date: '2026-12-21', priority: Priority.MEDIUM };
 
     // when / then
-    await expect(service.create(dto)).rejects.toThrow();
+    await expect(service.create(dto, 1)).rejects.toThrow();
   });
 
   // S7
