@@ -4,92 +4,99 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import axios from 'axios';
 
-interface KakaoUser {
-  id: string;
-  nickname: string;
-  profileImage: string;
-}
+interface KakaoUser { id: string; nickname: string; profileImage: string; }
+interface DeviceInfo { userAgent: string; ipAddress: string; }
 
 @Injectable()
 export class AuthService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly jwt: JwtService,
-  ) {}
+  constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
-  async kakaoCallback(code: string): Promise<{ accessToken: string; refreshToken: string }> {
+  async kakaoCallback(code: string, deviceInfo: DeviceInfo) {
     const kakaoUser = await this.getKakaoUser(code);
-
     const user = await this.prisma.user.upsert({
       where: { kakaoId: kakaoUser.id },
       update: { nickname: kakaoUser.nickname, profileImage: kakaoUser.profileImage },
       create: { kakaoId: kakaoUser.id, nickname: kakaoUser.nickname, profileImage: kakaoUser.profileImage },
     });
-
-    await this.prisma.todo.updateMany({
-      where: { userId: null },
-      data: { userId: user.id },
-    });
-
-    const { accessToken, refreshToken } = this.issueTokens(user.id);
-    await this.saveRefreshHash(user.id, refreshToken);
-    return { accessToken, refreshToken };
+    await this.prisma.todo.updateMany({ where: { userId: null }, data: { userId: user.id } });
+    return this.createSession(user.id, deviceInfo);
   }
 
-  async devLogin(): Promise<{ accessToken: string; refreshToken: string }> {
-    if (process.env.NODE_ENV === 'production') {
-      throw new NotFoundException();
-    }
-
+  async devLogin(deviceInfo: DeviceInfo) {
+    if (process.env.NODE_ENV === 'production') throw new NotFoundException();
     const user = await this.prisma.user.upsert({
       where: { kakaoId: '__dev__' },
       update: {},
       create: { kakaoId: '__dev__', nickname: '개발자', profileImage: '' },
     });
+    return this.createSession(user.id, deviceInfo);
+  }
 
-    const { accessToken, refreshToken } = this.issueTokens(user.id);
-    await this.saveRefreshHash(user.id, refreshToken);
+  async refresh(token: string, deviceInfo: DeviceInfo) {
+    let payload: { sub: number; tid: number };
+    try { payload = this.jwt.verify(token); }
+    catch { throw new UnauthorizedException('refresh token이 유효하지 않아요.'); }
+
+    const row = await this.prisma.refreshToken.findUnique({ where: { id: payload.tid } });
+    if (!row || row.userId !== payload.sub) throw new UnauthorizedException('refresh token이 유효하지 않아요.');
+
+    const valid = await bcrypt.compare(token, row.hash);
+    if (!valid) throw new UnauthorizedException('refresh token이 유효하지 않아요.');
+
+    const accessToken = this.jwt.sign({ sub: row.userId }, { expiresIn: '1h' });
+    const refreshToken = this.jwt.sign({ sub: row.userId, tid: row.id }, { expiresIn: '30d' });
+    const hash = await bcrypt.hash(refreshToken, 10);
+    await this.prisma.refreshToken.update({
+      where: { id: row.id },
+      data: { hash, lastUsedAt: new Date(), userAgent: deviceInfo.userAgent, ipAddress: deviceInfo.ipAddress },
+    });
     return { accessToken, refreshToken };
   }
 
-  async refresh(token: string): Promise<{ accessToken: string; refreshToken: string }> {
-    let payload: { sub: number };
+  async logout(refreshToken: string): Promise<void> {
     try {
-      payload = this.jwt.verify(token);
-    } catch {
-      throw new UnauthorizedException('refresh token이 유효하지 않아요.');
-    }
-
-    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user || !user.refreshTokenHash) {
-      throw new UnauthorizedException('refresh token이 유효하지 않아요.');
-    }
-
-    const valid = await bcrypt.compare(token, user.refreshTokenHash);
-    if (!valid) {
-      throw new UnauthorizedException('refresh token이 유효하지 않아요.');
-    }
-
-    const { accessToken, refreshToken } = this.issueTokens(user.id);
-    await this.saveRefreshHash(user.id, refreshToken);
-    return { accessToken, refreshToken };
+      const payload: { sub: number; tid: number } = this.jwt.verify(refreshToken);
+      await this.prisma.refreshToken.deleteMany({ where: { id: payload.tid, userId: payload.sub } });
+    } catch { /* ignore */ }
   }
 
-  async logout(userId: number): Promise<void> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshTokenHash: null },
+  async getDevices(userId: number) {
+    return this.prisma.refreshToken.findMany({
+      where: { userId },
+      select: { id: true, userAgent: true, ipAddress: true, createdAt: true, lastUsedAt: true },
+      orderBy: { lastUsedAt: 'desc' },
     });
   }
 
-  private async saveRefreshHash(userId: number, token: string): Promise<void> {
-    const hash = await bcrypt.hash(token, 10);
-    await this.prisma.user.update({ where: { id: userId }, data: { refreshTokenHash: hash } });
+  async revokeDevice(deviceId: number, userId: number): Promise<void> {
+    await this.prisma.refreshToken.deleteMany({ where: { id: deviceId, userId } });
   }
 
-  private issueTokens(userId: number): { accessToken: string; refreshToken: string } {
+  async getMe(userId: number) {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, nickname: true, profileImage: true },
+    });
+  }
+
+  private async createSession(userId: number, deviceInfo: DeviceInfo) {
+    // 5개 기기 제한: 초과 시 가장 오래된 세션 삭제해요
+    const count = await this.prisma.refreshToken.count({ where: { userId } });
+    if (count >= 5) {
+      const oldest = await this.prisma.refreshToken.findFirst({ where: { userId }, orderBy: { createdAt: 'asc' } });
+      if (oldest) await this.prisma.refreshToken.delete({ where: { id: oldest.id } });
+    }
+
+    // placeholder row 먼저 만들고 id를 얻어서 tid로 서명해요
+    const row = await this.prisma.refreshToken.create({
+      data: { userId, hash: '', userAgent: deviceInfo.userAgent, ipAddress: deviceInfo.ipAddress },
+    });
+
     const accessToken = this.jwt.sign({ sub: userId }, { expiresIn: '1h' });
-    const refreshToken = this.jwt.sign({ sub: userId }, { expiresIn: '30d' });
+    const refreshToken = this.jwt.sign({ sub: userId, tid: row.id }, { expiresIn: '30d' });
+    const hash = await bcrypt.hash(refreshToken, 10);
+    await this.prisma.refreshToken.update({ where: { id: row.id }, data: { hash } });
+
     return { accessToken, refreshToken };
   }
 
@@ -104,16 +111,10 @@ export class AuthService {
       }),
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
     );
-
     const userRes = await axios.get('https://kapi.kakao.com/v2/user/me', {
       headers: { Authorization: `Bearer ${tokenRes.data.access_token}` },
     });
-
     const profile = userRes.data.kakao_account?.profile ?? {};
-    return {
-      id: String(userRes.data.id),
-      nickname: profile.nickname ?? '',
-      profileImage: profile.profile_image_url ?? '',
-    };
+    return { id: String(userRes.data.id), nickname: profile.nickname ?? '', profileImage: profile.profile_image_url ?? '' };
   }
 }

@@ -9,13 +9,24 @@ datasource db {
 }
 
 model User {
-  id               Int      @id @default(autoincrement())
-  kakaoId          String   @unique
+  id               Int             @id @default(autoincrement())
+  kakaoId          String          @unique
   nickname         String
-  profileImage     String   @default("")
-  refreshTokenHash String?
-  createdAt        DateTime @default(now())
+  profileImage     String          @default("")
+  createdAt        DateTime        @default(now())
   todos            Todo[]
+  refreshTokens    RefreshToken[]
+}
+
+model RefreshToken {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  hash        String
+  userAgent   String   @default("")
+  ipAddress   String   @default("")
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Todo {
