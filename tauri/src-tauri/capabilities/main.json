@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "메인 창(Vercel)이 토큰을 Rust 상태에 저장할 수 있게 해요",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://todaydoo.vercel.app"]
+  },
+  "permissions": ["core:default"]
+}
