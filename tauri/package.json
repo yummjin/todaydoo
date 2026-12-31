@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:mac": "tauri build --target universal-apple-darwin",
-    "icon": "tauri icon ../client/public/icons/icon-512.png"
+    "build:mac": "bash build-mac.sh",
+    "icon": "tauri icon src-tauri/icons/mac-source.png"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
