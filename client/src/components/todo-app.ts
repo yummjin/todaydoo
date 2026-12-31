@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import calendarIconUrl from '../assets/calendar-bulk.svg';
+import exitIconUrl from '../assets/exit-duotone-round.svg';
 import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
 import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, cachedTodos, cachedTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
 import { initAuth, logout } from '../auth';
@@ -80,13 +81,21 @@ export class TodoApp extends LitElement {
     }
     /* Figma coolicons:calendar-bulk — 24×24 프레임 안 18×20 벡터.
        에셋의 알파(bulk 0.4 포함)를 마스크로 써서 팔레트 색으로 칠해요 */
-    .cal-icon {
+    .cal-icon, .exit-icon {
       display: block;
+      background-color: currentColor;
+    }
+    .cal-icon {
       width: 24px;
       height: 24px;
-      background-color: currentColor;
       -webkit-mask: var(--icon) center / 18px 20px no-repeat;
       mask: var(--icon) center / 18px 20px no-repeat;
+    }
+    .exit-icon {
+      width: 22px;
+      height: 22px;
+      -webkit-mask: var(--icon) center / 20px 20px no-repeat;
+      mask: var(--icon) center / 20px 20px no-repeat;
     }
 
     /* ── desktop (≥960px) ── */
@@ -1010,7 +1019,9 @@ export class TodoApp extends LitElement {
     return html`
       <div class="app-header desktop">
         <h1>TodayDoo</h1>
-        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">로그아웃</button>
+        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">
+          <span class="exit-icon" style=${styleMap({ '--icon': `url("${exitIconUrl}")` })} aria-hidden="true"></span>
+        </button>
       </div>
       <div class="desktop-body">
         <aside class="sidebar">${this._renderMonthView()}</aside>
@@ -1050,7 +1061,9 @@ export class TodoApp extends LitElement {
         >
           <span class="cal-icon" style=${styleMap({ '--icon': `url("${calendarIconUrl}")` })} aria-hidden="true"></span>
         </button>
-        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃" style="font-size:12px;">로그아웃</button>
+        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">
+          <span class="exit-icon" style=${styleMap({ '--icon': `url("${exitIconUrl}")` })} aria-hidden="true"></span>
+        </button>
       </div>
 
       ${this._view === 'today'
