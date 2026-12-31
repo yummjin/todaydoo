@@ -322,6 +322,14 @@ export class TodoApp extends LitElement {
       box-sizing: border-box;
     }
 
+    /* ── 하단 고정 입력 바 (모바일) ── */
+    .bottom-input-bar {
+      flex-shrink: 0;
+      background: #ffffff;
+      border-top: 1px solid rgba(25, 25, 25, 0.1);
+      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+
     /* ── drag & drop ── */
     .drop-indicator {
       height: 2px;
@@ -499,6 +507,13 @@ export class TodoApp extends LitElement {
   @state() private _dragId: number | null = null;
   @state() private _dragOverId: number | null = null;
   @state() private _insertBefore = true;
+
+  // ── 터치 DnD ──
+  @state() private _tdActive = false;
+  private _tdTimer: ReturnType<typeof setTimeout> | null = null;
+  private _tdStart = { x: 0, y: 0 };
+  private _tdClone: HTMLDivElement | null = null;
+  private _tdOffsetY = 0;
 
   private _touchStartX = 0;
   private _shownMonth = '';
@@ -684,21 +699,27 @@ export class TodoApp extends LitElement {
     const insertBefore = this._insertBefore;
     this._dragId = null;
     this._dragOverId = null;
-
     if (dragId === null) return;
+    let dstHint: 'today' | 'someday' | null = null;
+    if (targetId === null) {
+      const path = e.composedPath() as HTMLElement[];
+      const sectEl = path.find(el => (el as HTMLElement).dataset?.section);
+      if (sectEl) dstHint = (sectEl as HTMLElement).dataset.section as 'today' | 'someday';
+    }
+    await this._performDrop(dragId, targetId, insertBefore, dstHint);
+  }
 
+  private async _performDrop(
+    dragId: number,
+    targetId: number | null,
+    insertBefore: boolean,
+    dstHint: 'today' | 'someday' | null,
+  ) {
     const srcSection = this._sectionOf(dragId);
     if (!srcSection) return;
 
-    // determine target section from drop element or data-section attribute
-    let dstSection: 'today' | 'someday' = srcSection;
-    if (targetId !== null) {
-      dstSection = this._sectionOf(targetId) ?? srcSection;
-    } else {
-      const path = e.composedPath() as HTMLElement[];
-      const sectEl = path.find(el => el.dataset?.section);
-      if (sectEl) dstSection = sectEl.dataset.section as 'today' | 'someday';
-    }
+    let dstSection: 'today' | 'someday' = dstHint ?? srcSection;
+    if (targetId !== null) dstSection = this._sectionOf(targetId) ?? dstSection;
 
     // 1. section change
     if (srcSection !== dstSection) {
@@ -731,7 +752,6 @@ export class TodoApp extends LitElement {
     if (dstSection === 'today') this.todos = arr;
     else this.somedayTodos = arr;
 
-    // persist order
     reorderTodos(arr.map(t => t.id)).catch(err => this._showError(err, '순서 변경 실패'));
   }
 
@@ -745,11 +765,114 @@ export class TodoApp extends LitElement {
 
   private _onTouchStart(e: TouchEvent) {
     this._touchStartX = e.touches[0].clientX;
+    // 터치 DnD 롱프레스 시작
+    const touch = e.touches[0];
+    this._tdStart = { x: touch.clientX, y: touch.clientY };
+    const item = this._findItemAt(touch.clientX, touch.clientY);
+    if (!item) return;
+    this._tdTimer = setTimeout(() => {
+      this._tdTimer = null;
+      this._startTouchDrag(item, touch);
+    }, 300);
+  }
+
+  private _onTouchMove(e: TouchEvent) {
+    const touch = e.touches[0];
+    if (!this._tdActive) {
+      // 조금이라도 움직이면 롱프레스 취소
+      const dx = Math.abs(touch.clientX - this._tdStart.x);
+      const dy = Math.abs(touch.clientY - this._tdStart.y);
+      if ((dx > 8 || dy > 8) && this._tdTimer) {
+        clearTimeout(this._tdTimer);
+        this._tdTimer = null;
+      }
+      return;
+    }
+    e.preventDefault();
+    if (this._tdClone) {
+      this._tdClone.style.top = `${touch.clientY - this._tdOffsetY}px`;
+    }
+    const target = this._findItemAt(touch.clientX, touch.clientY);
+    if (target && target.todo.id !== this._dragId) {
+      const rect = target.getBoundingClientRect();
+      this._dragOverId = target.todo.id;
+      this._insertBefore = touch.clientY < rect.top + rect.height / 2;
+    }
   }
 
   private _onTouchEnd(e: TouchEvent) {
+    if (this._tdTimer) {
+      clearTimeout(this._tdTimer);
+      this._tdTimer = null;
+    }
+    if (this._tdActive) {
+      e.stopPropagation();
+      const dragId = this._dragId;
+      const targetId = this._dragOverId;
+      const insertBefore = this._insertBefore;
+      this._endTouchDrag();
+      if (dragId !== null) this._performDrop(dragId, targetId, insertBefore, null);
+      return;
+    }
     const dx = e.changedTouches[0].clientX - this._touchStartX;
     if (Math.abs(dx) > 50) this._shiftDate(dx < 0 ? 1 : -1);
+  }
+
+  // ── 터치 DnD 헬퍼 ──────────────────────────────────────────────────────────
+  private _findItemAt(x: number, y: number): (HTMLElement & { todo: Todo }) | undefined {
+    if (this._tdClone) this._tdClone.style.pointerEvents = 'none';
+    const result = document.elementsFromPoint(x, y).find(
+      el => el.tagName?.toLowerCase() === 'todo-item',
+    ) as (HTMLElement & { todo: Todo }) | undefined;
+    if (this._tdClone) this._tdClone.style.pointerEvents = '';
+    return result;
+  }
+
+  private _startTouchDrag(item: HTMLElement & { todo: Todo }, touch: Touch) {
+    this._tdActive = true;
+    this._dragId = item.todo.id;
+    const rect = item.getBoundingClientRect();
+    this._tdOffsetY = touch.clientY - rect.top;
+
+    const clone = document.createElement('div');
+    Object.assign(clone.style, {
+      position: 'fixed',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      background: '#ffffff',
+      borderRadius: '8px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+      opacity: '0.96',
+      zIndex: '999',
+      display: 'flex',
+      alignItems: 'center',
+      padding: '0 16px',
+      fontSize: '14px',
+      fontFamily: 'inherit',
+      color: '#222222',
+      boxSizing: 'border-box',
+      pointerEvents: 'none',
+    } as unknown as CSSStyleDeclaration);
+    clone.textContent = item.todo.title;
+    document.body.appendChild(clone);
+    this._tdClone = clone;
+    item.style.opacity = '0.3';
+  }
+
+  private _endTouchDrag() {
+    this._tdClone?.remove();
+    this._tdClone = null;
+    if (this._dragId !== null) {
+      const items = this.renderRoot.querySelectorAll('todo-item') as NodeListOf<HTMLElement & { todo: Todo }>;
+      for (const item of Array.from(items)) {
+        if (item.todo?.id === this._dragId) { item.style.opacity = ''; break; }
+      }
+    }
+    this._tdActive = false;
+    this._dragId = null;
+    this._dragOverId = null;
   }
 
   // ── mutations ────────────────────────────────────────────────────────────────
@@ -860,10 +983,10 @@ export class TodoApp extends LitElement {
       : '';
   }
 
-  private _renderTodaySection() {
+  private _renderTodaySection(showForm = true) {
     return html`
       <div class="card" data-section="today">
-        <todo-form .date=${this.date} @todo-add=${this.handleTodoAdd}></todo-form>
+        ${showForm ? html`<todo-form .date=${this.date} @todo-add=${this.handleTodoAdd}></todo-form>` : ''}
         ${this._loading && this._dragId === null
           ? html`<div class="loader"><div class="loader-track"></div></div>`
           : this._loadError
@@ -982,6 +1105,7 @@ export class TodoApp extends LitElement {
         class=${scrollClass}
         @animationend=${() => { this._slideDir = null; }}
         @touchstart=${this._onTouchStart}
+        @touchmove=${this._onTouchMove}
         @touchend=${this._onTouchEnd}
         @dragstart=${this._onDragStart}
         @dragover=${this._onDragOver}
@@ -1071,9 +1195,13 @@ export class TodoApp extends LitElement {
         : this._renderMonthView()}
 
       ${this._renderScrollArea(html`
-        ${this._renderTodaySection()}
+        ${this._renderTodaySection(false)}
         ${this._renderSomedaySection()}
       `)}
+
+      <div class="bottom-input-bar">
+        <todo-form .date=${this.date} @todo-add=${this.handleTodoAdd}></todo-form>
+      </div>
 
       ${this._renderToast()}
     `;
