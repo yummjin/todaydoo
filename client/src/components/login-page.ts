@@ -1,5 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { state } from 'lit/decorators.js';
+import kakaoLoginImgUrl from '../assets/kakao-login-light.svg';
+import kakaoLoginLargeImgUrl from '../assets/kakao-login-en-large.svg';
 
 declare const Kakao: any;
 
@@ -24,13 +26,14 @@ export class LoginPage extends LitElement {
       overflow: hidden;
     }
 
-    .app-name {
-      font-size: 13px;
-      font-weight: 700;
-      color: rgba(255,255,255,0.7);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+    .logo {
+      font-family: "Lilita One", system-ui, sans-serif;
+      font-size: 32px;
+      font-weight: 400;
+      color: #ffffff;
+      letter-spacing: -0.25px;
       margin: 0 0 20px;
+      line-height: 1;
     }
 
     .headline {
@@ -39,7 +42,6 @@ export class LoginPage extends LitElement {
       font-weight: 800;
       color: #fff;
       line-height: 1.15;
-      letter-spacing: -0.02em;
     }
 
     .subline {
@@ -48,16 +50,6 @@ export class LoginPage extends LitElement {
       font-weight: 400;
       color: rgba(255,255,255,0.75);
       line-height: 1.6;
-    }
-
-    /* 일러스트 영역 */
-    .illustration {
-      position: absolute;
-      bottom: -4px;
-      right: -20px;
-      width: 240px;
-      height: 240px;
-      opacity: 0.92;
     }
 
     /* ── 하단 흰 시트 ── */
@@ -82,41 +74,47 @@ export class LoginPage extends LitElement {
       padding: 6px 18px;
       font-size: 13px;
       font-weight: 700;
-      color: #3D3DFF;
-      box-shadow: 0 2px 12px rgba(61,61,255,0.18);
+      color: #407ADD;
+      box-shadow: 0 2px 12px rgba(64,122,221,0.18);
       white-space: nowrap;
     }
 
     .login-buttons {
       display: flex;
-      gap: 20px;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
       margin-top: 8px;
       margin-bottom: 28px;
-    }
-
-    .login-circle {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 120ms, opacity 120ms;
-    }
-
-    .login-circle:hover {
-      transform: scale(1.07);
-    }
-
-    .login-circle:active {
-      transform: scale(0.95);
-      opacity: 0.85;
+      width: 100%;
     }
 
     .btn-kakao {
-      background: #FEE500;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      display: block;
+      width: 96px;
+      transition: transform 120ms, opacity 120ms;
+    }
+
+    .btn-kakao:hover {
+      filter: brightness(0.9);
+    }
+
+    .btn-kakao:active {
+      filter: brightness(0.8);
+    }
+
+    .btn-kakao img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .btn-kakao.large {
+      display: none;
     }
 
     .divider {
@@ -143,12 +141,77 @@ export class LoginPage extends LitElement {
       margin-top: 8px;
       text-align: center;
     }
+
+    /* ── 데스크탑 (≥960px) ── */
+    @media (min-width: 960px) {
+      :host {
+        flex-direction: row;
+      }
+
+      .hero {
+        flex: 1;
+        padding: 64px 72px;
+        justify-content: center;
+        overflow: visible;
+      }
+
+      .logo {
+        font-size: 40px;
+        margin-bottom: 32px;
+      }
+
+      .headline {
+        font-size: 56px;
+        margin-bottom: 20px;
+      }
+
+      .subline {
+        font-size: 17px;
+      }
+
+      .sheet {
+        flex: 0 0 420px;
+        border-radius: 0;
+        justify-content: center;
+        padding: 64px 56px;
+        border-left: 1px solid rgba(25, 25, 25, 0.06);
+      }
+
+      .sheet-label {
+        display: none;
+      }
+
+      .login-buttons {
+        align-items: flex-start;
+        margin-top: 0;
+        margin-bottom: 0;
+      }
+
+      .btn-kakao {
+        width: 100%;
+      }
+
+      .btn-kakao.large {
+        display: block;
+      }
+
+      .btn-kakao.small {
+        display: none;
+      }
+    }
   `;
 
   @state() private _error = '';
 
   private _handleKakaoLogin() {
     this._error = '';
+
+    if (import.meta.env.DEV) {
+      const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+      window.location.href = `${apiUrl}/auth/dev/login`;
+      return;
+    }
+
     try {
       Kakao.Auth.authorize({
         redirectUri: import.meta.env.VITE_KAKAO_REDIRECT_URI,
@@ -161,43 +224,19 @@ export class LoginPage extends LitElement {
   override render() {
     return html`
       <div class="hero">
-        <p class="app-name">Todaydoo</p>
+        <p class="logo">TodayDoo</p>
         <h1 class="headline">오늘 할 일을<br>깔끔하게</h1>
         <p class="subline">빠르고 간편한<br>할일 관리 앱</p>
 
-        <!-- 일러스트: 체크리스트 SVG -->
-        <svg class="illustration" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- 그림자 -->
-          <ellipse cx="120" cy="210" rx="72" ry="14" fill="rgba(0,0,0,0.18)"/>
-          <!-- 노트 -->
-          <rect x="40" y="30" width="160" height="168" rx="16" fill="rgba(255,255,255,0.15)"/>
-          <rect x="52" y="44" width="136" height="140" rx="10" fill="rgba(255,255,255,0.12)"/>
-          <!-- 체크 아이템 1 (완료) -->
-          <rect x="60" y="62" width="20" height="20" rx="6" fill="#fff" opacity="0.95"/>
-          <polyline points="64,72 68,77 76,67" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="90" y="68" width="88" height="8" rx="4" fill="rgba(255,255,255,0.4)"/>
-          <!-- 체크 아이템 2 (완료) -->
-          <rect x="60" y="94" width="20" height="20" rx="6" fill="#fff" opacity="0.95"/>
-          <polyline points="64,104 68,109 76,99" stroke="#111111" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="90" y="100" width="68" height="8" rx="4" fill="rgba(255,255,255,0.4)"/>
-          <!-- 체크 아이템 3 (미완료) -->
-          <rect x="60" y="126" width="20" height="20" rx="6" fill="rgba(255,255,255,0.3)"/>
-          <rect x="90" y="132" width="96" height="8" rx="4" fill="rgba(255,255,255,0.25)"/>
-          <!-- 체크 아이템 4 (미완료) -->
-          <rect x="60" y="158" width="20" height="20" rx="6" fill="rgba(255,255,255,0.3)"/>
-          <rect x="90" y="164" width="76" height="8" rx="4" fill="rgba(255,255,255,0.25)"/>
-        </svg>
       </div>
 
       <div class="sheet">
-        <span class="sheet-label">카카오로 1초 시작</span>
-
         <div class="login-buttons">
-          <button class="login-circle btn-kakao" type="button" @click=${this._handleKakaoLogin} title="카카오로 로그인">
-            <!-- 카카오 말풍선 아이콘 -->
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M14 4C8.477 4 4 7.582 4 12c0 2.9 1.82 5.455 4.572 6.99l-1.166 4.306a.35.35 0 0 0 .516.388L13.3 20.94c.23.016.464.025.7.025 5.523 0 10-3.582 10-8s-4.477-8-10-8z" fill="rgba(0,0,0,0.85)"/>
-            </svg>
+          <button class="btn-kakao small" type="button" @click=${this._handleKakaoLogin} aria-label="카카오로 로그인">
+            <img src=${kakaoLoginImgUrl} alt="카카오 로그인" />
+          </button>
+          <button class="btn-kakao large" type="button" @click=${this._handleKakaoLogin} aria-label="카카오로 로그인">
+            <img src=${kakaoLoginLargeImgUrl} alt="Login with Kakao" />
           </button>
         </div>
 
