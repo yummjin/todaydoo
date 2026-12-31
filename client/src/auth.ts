@@ -15,6 +15,17 @@ export function resetAuth(): void {
 }
 
 export async function initAuth(): Promise<boolean> {
+  const hash = window.location.hash;
+  if (hash) {
+    const params = new URLSearchParams(hash.slice(1));
+    const at = params.get('at');
+    if (at) {
+      accessToken = at;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      return true;
+    }
+  }
+
   const res = await fetch(`${BASE_URL}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
@@ -64,9 +75,6 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
 }
 
 export async function logout(): Promise<void> {
-  await fetch(`${BASE_URL}/auth/logout`, {
-    method: 'POST',
-    credentials: 'include',
-  });
+  await authFetch(`${BASE_URL}/auth/logout`, { method: 'POST' });
   accessToken = null;
 }
