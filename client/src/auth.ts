@@ -74,6 +74,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
 
   const data = await refreshRes.json();
   accessToken = data.accessToken;
+  syncTokenToTauri(data.accessToken);
 
   const retryHeaders: Record<string, string> = {
     ...((options.headers as Record<string, string>) ?? {}),
