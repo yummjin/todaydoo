@@ -2,7 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { CreateTodoDto, Priority } from '../types';
 
-import { PRIORITY_LABEL } from './priority-sheet';
+import { PRIORITY_LABEL, PRIORITIES } from './priority-sheet';
 
 export class TodoForm extends LitElement {
   static styles = css`
@@ -95,23 +95,13 @@ export class TodoForm extends LitElement {
 
   @state() private inputTitle = '';
   @state() private priority: Priority = 'MEDIUM';
-  @state() private _sheetOpen = false;
-
   private handleTitleInput(e: Event) {
     this.inputTitle = (e.target as HTMLInputElement).value;
   }
 
-  private _openSheet() {
-    this._sheetOpen = true;
-  }
-
-  private _closeSheet() {
-    this._sheetOpen = false;
-  }
-
-  private _pickPriority(e: CustomEvent<Priority>) {
-    this.priority = e.detail;
-    this._sheetOpen = false;
+  private _cyclePriority() {
+    const idx = PRIORITIES.findIndex(p => p.value === this.priority);
+    this.priority = PRIORITIES[(idx + 1) % PRIORITIES.length].value;
   }
 
   private handleSubmit(e: Event) {
@@ -148,20 +138,13 @@ export class TodoForm extends LitElement {
         <button
           type="button"
           class="priority-trigger"
-          aria-haspopup="dialog"
-          @click=${this._openSheet}
+          @click=${this._cyclePriority}
         >
           <span class="pdot ${this.priority}"></span>
           ${PRIORITY_LABEL[this.priority]}
         </button>
         <button type="submit" ?disabled=${!this.inputTitle.trim()}>추가</button>
       </form>
-      <priority-sheet
-        .open=${this._sheetOpen}
-        .value=${this.priority}
-        @priority-pick=${this._pickPriority}
-        @sheet-close=${this._closeSheet}
-      ></priority-sheet>
     `;
   }
 }
