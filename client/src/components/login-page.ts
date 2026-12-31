@@ -208,7 +208,7 @@ export class LoginPage extends LitElement {
 
     if (import.meta.env.DEV) {
       const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
-      window.location.href = `${apiUrl}/auth/dev/login`;
+      window.location.replace(`${apiUrl}/auth/dev/login`);
       return;
     }
 

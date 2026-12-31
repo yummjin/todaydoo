@@ -3,7 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import calendarIconUrl from '../assets/calendar-bulk.svg';
-import exitIconUrl from '../assets/exit-duotone-round.svg';
+import settingsIconUrl from '../assets/settings-bulk.svg';
 import type { Todo, CreateTodoDto, UpdateTodoDto } from '../types';
 import { fetchTodos, fetchSomedayTodos, fetchTodosByMonth, cachedTodos, cachedTodosByMonth, createTodo, updateTodo, deleteTodo, reorderTodos } from '../api';
 import { initAuth, logout } from '../auth';
@@ -12,6 +12,7 @@ import './todo-item';
 import './week-strip';
 import './month-view';
 import './login-page';
+import './settings-page';
 
 type NavView = 'today' | 'month';
 
@@ -79,9 +80,8 @@ export class TodoApp extends LitElement {
       color: #407ADD;
       background: rgba(64, 122, 221, 0.08);
     }
-    /* Figma coolicons:calendar-bulk — 24×24 프레임 안 18×20 벡터.
-       에셋의 알파(bulk 0.4 포함)를 마스크로 써서 팔레트 색으로 칠해요 */
-    .cal-icon, .exit-icon {
+    /* Figma coolicons — bulk 아이콘을 mask로 써서 팔레트 색으로 칠해요 */
+    .cal-icon, .settings-icon {
       display: block;
       background-color: currentColor;
     }
@@ -91,7 +91,7 @@ export class TodoApp extends LitElement {
       -webkit-mask: var(--icon) center / 18px 20px no-repeat;
       mask: var(--icon) center / 18px 20px no-repeat;
     }
-    .exit-icon {
+    .settings-icon {
       width: 22px;
       height: 22px;
       -webkit-mask: var(--icon) center / 20px 20px no-repeat;
@@ -470,7 +470,12 @@ export class TodoApp extends LitElement {
     .loader {
       display: flex;
       justify-content: center;
+      align-items: center;
       padding: 24px 0;
+    }
+    :host > .loader {
+      flex: 1;
+      padding: 0;
     }
     .loader-track {
       width: 20px;
@@ -487,6 +492,7 @@ export class TodoApp extends LitElement {
 
   @state() private _authenticated: boolean | null = null;
   @state() private _view: NavView = 'today';
+  @state() private _page: 'main' | 'settings' = 'main';
   @state() private _isDesktop = false;
   @state() private todos: Todo[] = [];
   @state() private somedayTodos: Todo[] = [];
@@ -539,8 +545,15 @@ export class TodoApp extends LitElement {
       this._desktopMq.addEventListener('change', this._onMqChange);
     }
     window.addEventListener('pagehide', this._onPageHide);
+    window.addEventListener('pageshow', this._onPageShow);
+    this.addEventListener('settings-back', () => { this._page = 'main'; });
+    this.addEventListener('settings-logout', () => { this._authenticated = false; this._page = 'main'; });
     this._init();
   }
+
+  private _onPageShow = (e: PageTransitionEvent) => {
+    if (e.persisted) this._init();
+  };
 
   private async _init() {
     const ok = await initAuth();
@@ -638,6 +651,7 @@ export class TodoApp extends LitElement {
     clearTimeout(this._toastTimer);
     this._desktopMq?.removeEventListener('change', this._onMqChange);
     window.removeEventListener('pagehide', this._onPageHide);
+    window.removeEventListener('pageshow', this._onPageShow);
     this._commitPendingDelete();
   }
 
@@ -1143,8 +1157,8 @@ export class TodoApp extends LitElement {
     return html`
       <div class="app-header desktop">
         <h1>TodayDoo</h1>
-        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">
-          <span class="exit-icon" style=${styleMap({ '--icon': `url("${exitIconUrl}")` })} aria-hidden="true"></span>
+        <button class="view-toggle" type="button" @click=${() => { this._page = 'settings'; }} aria-label="환경설정">
+          <span class="settings-icon" style=${styleMap({ '--icon': `url("${settingsIconUrl}")` })} aria-hidden="true"></span>
         </button>
       </div>
       <div class="desktop-body">
@@ -1172,6 +1186,8 @@ export class TodoApp extends LitElement {
       return html`<login-page></login-page>`;
     }
 
+    if (this._page === 'settings') return html`<settings-page></settings-page>`;
+
     if (this._isDesktop) return this._renderDesktop();
 
     return html`
@@ -1185,8 +1201,8 @@ export class TodoApp extends LitElement {
         >
           <span class="cal-icon" style=${styleMap({ '--icon': `url("${calendarIconUrl}")` })} aria-hidden="true"></span>
         </button>
-        <button class="view-toggle" type="button" @click=${this._handleLogout} aria-label="로그아웃">
-          <span class="exit-icon" style=${styleMap({ '--icon': `url("${exitIconUrl}")` })} aria-hidden="true"></span>
+        <button class="view-toggle" type="button" @click=${() => { this._page = 'settings'; }} aria-label="환경설정">
+          <span class="settings-icon" style=${styleMap({ '--icon': `url("${settingsIconUrl}")` })} aria-hidden="true"></span>
         </button>
       </div>
 

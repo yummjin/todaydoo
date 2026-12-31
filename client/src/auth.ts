@@ -86,3 +86,33 @@ export async function logout(): Promise<void> {
   await authFetch(`${BASE_URL}/auth/logout`, { method: 'POST' });
   accessToken = null;
 }
+
+export interface DeviceInfo {
+  id: number;
+  userAgent: string;
+  ipAddress: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+export async function getDevices(): Promise<DeviceInfo[]> {
+  const res = await authFetch(`${BASE_URL}/auth/devices`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function revokeDevice(id: number): Promise<void> {
+  await authFetch(`${BASE_URL}/auth/devices/${id}`, { method: 'DELETE' });
+}
+
+export interface UserProfile {
+  id: number;
+  nickname: string;
+  profileImage: string;
+}
+
+export async function getMe(): Promise<UserProfile | null> {
+  const res = await authFetch(`${BASE_URL}/auth/me`);
+  if (!res.ok) return null;
+  return res.json();
+}
