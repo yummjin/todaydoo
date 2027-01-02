@@ -35,8 +35,18 @@ function clearRefreshToken(): void {
   try { localStorage.removeItem(LS_RT_KEY); } catch { /* ignore */ }
 }
 
+type Tokens = { accessToken: string; refreshToken: string };
+
+let refreshing: Promise<Tokens | null> | null = null;
+
+/** 여러 요청이 동시에 401을 받아도 갱신은 한 번만 해요 */
+function tryRefresh(): Promise<Tokens | null> {
+  refreshing ??= requestRefresh().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
 /** 쿠키 우선, 실패 시 localStorage의 refreshToken으로 재시도해요 */
-async function tryRefresh(): Promise<{ accessToken: string; refreshToken: string } | null> {
+async function requestRefresh(): Promise<Tokens | null> {
   // 1차: 쿠키 기반 (일반 브라우저, Android PWA)
   let res = await fetch(`${BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
 

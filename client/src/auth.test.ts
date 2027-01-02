@@ -105,6 +105,23 @@ describe('authFetch', () => {
     expect(auth.getAccessToken()).toBeNull();
   });
 
+  it('동시에 여러 요청이 401을 받아도 refresh는 한 번만 호출해야 한다', async () => {
+    const fetchMock = vi.fn(async (url: string, options: any) => {
+      if (url.endsWith('/auth/refresh')) {
+        return { ok: true, status: 200, json: async () => ({ accessToken: 'refreshed' }) };
+      }
+      const ok = options.headers.Authorization === 'Bearer refreshed';
+      return { ok, status: ok ? 200 : 401 };
+    });
+    globalThis.fetch = fetchMock as any;
+    auth.setAccessToken('old_token');
+
+    const results = await Promise.all([auth.authFetch(`${BASE_URL}/a`), auth.authFetch(`${BASE_URL}/b`)]);
+
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
   // TC-C6
   it('요청 시 credentials include와 Authorization Bearer 헤더가 포함되어야 한다', async () => {
     // given

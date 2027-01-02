@@ -22,6 +22,7 @@ model RefreshToken {
   id          Int      @id @default(autoincrement())
   userId      Int
   hash        String
+  prevHash    String?
   userAgent   String   @default("")
   ipAddress   String   @default("")
   createdAt   DateTime @default(now())

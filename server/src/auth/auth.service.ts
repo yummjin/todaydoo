@@ -2,10 +2,29 @@ import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/co
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
+import { createHash, timingSafeEqual } from 'crypto';
 import axios from 'axios';
 
 interface KakaoUser { id: string; nickname: string; profileImage: string; }
 interface DeviceInfo { userAgent: string; ipAddress: string; }
+interface RefreshPayload { sub: number; tid: number; }
+
+/** 응답 유실이나 동시 갱신으로 로그아웃되지 않도록 직전 토큰을 잠시 허용해요 */
+const ROTATION_GRACE_MS = 60 * 1000;
+
+// bcrypt는 앞 72바이트만 비교해서 앞부분이 같은 JWT를 구분하지 못해요
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+async function matchesHash(token: string, hash: string | null): Promise<boolean> {
+  if (!hash) return false;
+  // 이전 방식(bcrypt)으로 저장된 세션은 다음 갱신 때 sha256으로 바뀌어요
+  if (hash.startsWith('$2')) return bcrypt.compare(token, hash);
+  const actual = Buffer.from(hashToken(token));
+  const expected = Buffer.from(hash);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
 
 @Injectable()
 export class AuthService {
@@ -33,31 +52,40 @@ export class AuthService {
   }
 
   async refresh(token: string, deviceInfo: DeviceInfo) {
-    let payload: { sub: number; tid: number };
-    try { payload = this.jwt.verify(token); }
-    catch { throw new UnauthorizedException('refresh token이 유효하지 않아요.'); }
+    const payload = this.verifyRefreshToken(token);
+    if (!payload) throw new UnauthorizedException('refresh token이 유효하지 않아요.');
 
-    const row = await this.prisma.refreshToken.findUnique({ where: { id: payload.tid } });
-    if (!row || row.userId !== payload.sub) throw new UnauthorizedException('refresh token이 유효하지 않아요.');
+    // 동시에 갱신되어 해시가 바뀌었다면 최신 값으로 다시 확인해요
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const row = await this.prisma.refreshToken.findUnique({ where: { id: payload.tid } });
+      if (!row || row.userId !== payload.sub) break;
 
-    const valid = await bcrypt.compare(token, row.hash);
-    if (!valid) throw new UnauthorizedException('refresh token이 유효하지 않아요.');
+      const inGrace = Date.now() - row.lastUsedAt.getTime() < ROTATION_GRACE_MS;
+      const valid =
+        (await matchesHash(token, row.hash)) || (inGrace && (await matchesHash(token, row.prevHash)));
+      if (!valid) break;
 
-    const accessToken = this.jwt.sign({ sub: row.userId }, { expiresIn: '1h' });
-    const refreshToken = this.jwt.sign({ sub: row.userId, tid: row.id }, { expiresIn: '30d' });
-    const hash = await bcrypt.hash(refreshToken, 10);
-    await this.prisma.refreshToken.update({
-      where: { id: row.id },
-      data: { hash, lastUsedAt: new Date(), userAgent: deviceInfo.userAgent, ipAddress: deviceInfo.ipAddress },
-    });
-    return { accessToken, refreshToken };
+      const accessToken = this.jwt.sign({ sub: row.userId }, { expiresIn: '1h' });
+      const refreshToken = this.jwt.sign({ sub: row.userId, tid: row.id }, { expiresIn: '30d' });
+      const { count } = await this.prisma.refreshToken.updateMany({
+        where: { id: row.id, hash: row.hash },
+        data: {
+          hash: hashToken(refreshToken),
+          prevHash: row.hash,
+          lastUsedAt: new Date(),
+          userAgent: deviceInfo.userAgent,
+          ipAddress: deviceInfo.ipAddress,
+        },
+      });
+      if (count === 1) return { accessToken, refreshToken };
+    }
+    throw new UnauthorizedException('refresh token이 유효하지 않아요.');
   }
 
   async logout(refreshToken: string): Promise<void> {
-    try {
-      const payload: { sub: number; tid: number } = this.jwt.verify(refreshToken);
-      await this.prisma.refreshToken.deleteMany({ where: { id: payload.tid, userId: payload.sub } });
-    } catch { /* ignore */ }
+    const payload = this.verifyRefreshToken(refreshToken);
+    if (!payload) return;
+    await this.prisma.refreshToken.deleteMany({ where: { id: payload.tid, userId: payload.sub } });
   }
 
   async getDevices(userId: number) {
@@ -79,6 +107,16 @@ export class AuthService {
     });
   }
 
+  /** 서명이 유효하고 세션 id(tid)가 있는 토큰만 refresh token으로 인정해요 */
+  private verifyRefreshToken(token: string): RefreshPayload | null {
+    try {
+      const payload = this.jwt.verify<RefreshPayload>(token);
+      return Number.isInteger(payload.tid) ? payload : null;
+    } catch {
+      return null;
+    }
+  }
+
   private async createSession(userId: number, deviceInfo: DeviceInfo) {
     // 5개 기기 제한: 초과 시 가장 오래된 세션 삭제해요
     const count = await this.prisma.refreshToken.count({ where: { userId } });
@@ -94,8 +132,7 @@ export class AuthService {
 
     const accessToken = this.jwt.sign({ sub: userId }, { expiresIn: '1h' });
     const refreshToken = this.jwt.sign({ sub: userId, tid: row.id }, { expiresIn: '30d' });
-    const hash = await bcrypt.hash(refreshToken, 10);
-    await this.prisma.refreshToken.update({ where: { id: row.id }, data: { hash } });
+    await this.prisma.refreshToken.update({ where: { id: row.id }, data: { hash: hashToken(refreshToken) } });
 
     return { accessToken, refreshToken };
   }
