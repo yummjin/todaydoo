@@ -2,8 +2,7 @@ import { LitElement, html, css } from 'lit';
 import { state } from 'lit/decorators.js';
 import kakaoLoginImgUrl from '../assets/kakao-login-light.svg';
 import kakaoLoginLargeImgUrl from '../assets/kakao-login-en-large.svg';
-
-declare const Kakao: any;
+import { loadKakao } from '../kakao';
 
 export class LoginPage extends LitElement {
   static styles = css`
@@ -203,7 +202,13 @@ export class LoginPage extends LitElement {
 
   @state() private _error = '';
 
-  private _handleKakaoLogin() {
+  override connectedCallback() {
+    super.connectedCallback();
+    // 버튼을 누르면 바로 넘어가도록 미리 받아둬요. 실패하면 버튼을 누를 때 다시 시도해요
+    if (!import.meta.env.DEV) loadKakao().catch(() => {});
+  }
+
+  private async _handleKakaoLogin() {
     this._error = '';
 
     if (import.meta.env.DEV) {
@@ -213,11 +218,12 @@ export class LoginPage extends LitElement {
     }
 
     try {
-      Kakao.Auth.authorize({
+      const kakao = await loadKakao();
+      kakao.Auth.authorize({
         redirectUri: import.meta.env.VITE_KAKAO_REDIRECT_URI,
       });
     } catch {
-      this._error = '카카오 로그인을 시작할 수 없어요.';
+      this._error = '카카오 로그인을 시작할 수 없어요. 네트워크 상태를 확인하고 다시 시도해 주세요.';
     }
   }
 

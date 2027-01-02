@@ -53,8 +53,10 @@ describe('initAuth', () => {
 describe('login-page', () => {
   it('카카오 로그인 버튼 클릭 시 Kakao.Auth.authorize가 호출되어야 한다', async () => {
     // given
+    vi.stubEnv('DEV', false); // 개발 모드에서는 카카오 대신 dev 로그인으로 이동해요
     const mockAuthorize = vi.fn();
     (globalThis as any).Kakao = {
+      isInitialized: () => true,
       Auth: { authorize: mockAuthorize },
     };
     const { fixture, html } = await import('@open-wc/testing');
@@ -66,10 +68,11 @@ describe('login-page', () => {
     // when
     const btn = (el as any).shadowRoot!.querySelector('button');
     btn?.click();
-    await (el as any).updateComplete;
 
     // then
-    expect(mockAuthorize).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mockAuthorize).toHaveBeenCalledOnce());
+    vi.unstubAllEnvs();
+    delete (globalThis as any).Kakao;
   });
 });
 

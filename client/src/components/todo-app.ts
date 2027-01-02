@@ -11,8 +11,13 @@ import './todo-form';
 import './todo-item';
 import './week-strip';
 import './month-view';
-import './login-page';
-import './settings-page';
+
+// 첫 화면에 필요 없는 페이지는 따로 나눠서 불러와요
+const lazyPages = {
+  login: () => import('./login-page'),
+  settings: () => import('./settings-page'),
+};
+type LazyPage = keyof typeof lazyPages;
 
 type NavView = 'today' | 'month';
 
@@ -371,6 +376,9 @@ export class TodoApp extends LitElement {
       border: 1px solid rgba(221, 136, 193, 0.12);
       border-radius: 12px;
     }
+    .error-state.page-error {
+      margin: auto 16px;
+    }
     .error-state svg {
       width: 28px;
       height: 28px;
@@ -493,6 +501,7 @@ export class TodoApp extends LitElement {
   @state() private _authenticated: boolean | null = null;
   @state() private _view: NavView = 'today';
   @state() private _page: 'main' | 'settings' = 'main';
+  @state() private _lazyState: Partial<Record<LazyPage, 'loading' | 'ready' | 'error'>> = {};
   @state() private _isDesktop = false;
   @state() private todos: Todo[] = [];
   @state() private somedayTodos: Todo[] = [];
@@ -573,6 +582,18 @@ export class TodoApp extends LitElement {
     this._authenticated = ok;
     if (ok) {
       this._loadSomeday();
+      lazyPages.settings().catch(() => {}); // 설정을 눌렀을 때 바로 열리도록 미리 받아둬요
+    }
+  }
+
+  private async _loadPage(page: LazyPage) {
+    if (this._lazyState[page]) return;
+    this._lazyState = { ...this._lazyState, [page]: 'loading' };
+    try {
+      await lazyPages[page]();
+      this._lazyState = { ...this._lazyState, [page]: 'ready' };
+    } catch {
+      this._lazyState = { ...this._lazyState, [page]: 'error' };
     }
   }
 
@@ -587,6 +608,8 @@ export class TodoApp extends LitElement {
   }
 
   updated(changed: Map<string, unknown>) {
+    if (this._authenticated === false) this._loadPage('login');
+    else if (this._page === 'settings') this._loadPage('settings');
     if (changed.has('date')) {
       this._pendingLoad = this._loadToday();
     }
@@ -1192,16 +1215,31 @@ export class TodoApp extends LitElement {
     `;
   }
 
+  private _renderLazy(page: LazyPage, content: unknown) {
+    if (this._lazyState[page] === 'ready') return content;
+    if (this._lazyState[page] === 'error') {
+      // 새 버전이 배포되면 옛 파일이 사라질 수 있어서, 다시 시도할 때는 앱을 새로고침해요
+      return html`
+        <div class="error-state page-error" data-error role="alert">
+          <p class="error-title">화면을 불러오지 못했어요</p>
+          <p class="error-desc">네트워크 상태를 확인하고 다시 시도해 주세요.</p>
+          <button class="retry-btn" type="button" @click=${() => window.location.reload()}>다시 시도</button>
+        </div>
+      `;
+    }
+    return html`<div class="loader"><div class="loader-track"></div></div>`;
+  }
+
   render() {
     if (this._authenticated === null) {
       return html`<div class="loader"><div class="loader-track"></div></div>`;
     }
 
     if (!this._authenticated) {
-      return html`<login-page></login-page>`;
+      return this._renderLazy('login', html`<login-page></login-page>`);
     }
 
-    if (this._page === 'settings') return html`<settings-page></settings-page>`;
+    if (this._page === 'settings') return this._renderLazy('settings', html`<settings-page></settings-page>`);
 
     if (this._isDesktop) return this._renderDesktop();
 

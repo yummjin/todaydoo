@@ -38,7 +38,9 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) {
+      // 사라진 파일을 요청하면 index.html이 돌아와요. 이걸 스크립트 자리에 캐시하지 않아요
+      const isHtml = res.headers.get('content-type')?.includes('text/html');
+      if (res.ok && !isHtml) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));
       }
